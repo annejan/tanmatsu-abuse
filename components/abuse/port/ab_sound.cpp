@@ -192,15 +192,16 @@ void load_bank() {
     for (int i = 0; i < COUNT; i++) {
         const uint8_t* in    = genmidi_freedoom + 8 + i * 36;
         const uint8_t* v     = in + 4;
-        const bool     drum  = i >= 128, fixed = drum || (in[0] & 1);
-        const int      shift = (int16_t)le(v + 14, 2);
+        const bool     drum  = i >= 128;
+        // Note 0 of this format sounds as note 12 of MIDI.
+        const int      shift = (int16_t)le(v + 14, 2) + 12;
         entry[0]             = (uint8_t)(drum ? i - 128 + 35 : i);
         entry[1]             = drum ? 127 : 0;
         entry[2]             = (uint8_t)at;
         entry[3]             = (uint8_t)(at >> 8);
         entry += ENTRY;
         const uint8_t timbre[TIMBRE] = {
-            TIMBRE, 0, (uint8_t)(fixed ? in[3] : shift),
+            TIMBRE, 0, (uint8_t)(drum ? in[3] + 12 : shift),
             v[0],  (uint8_t)(v[4] | v[5]),   v[1], v[2], v[3], v[6],
             v[7],  (uint8_t)(v[11] | v[12]), v[8], v[9], v[10],
         };
