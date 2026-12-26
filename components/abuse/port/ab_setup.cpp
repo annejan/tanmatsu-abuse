@@ -33,7 +33,7 @@ static const char* settings_path(void) {
 void ab_settings_save(void) {
     FILE* f = fopen(settings_path(), "w");
     if (f != NULL) {
-        fprintf(f, "aim_keys=%d\n", ab_settings.aim_keys);
+        fprintf(f, "aim_keys=%d\nlarger_view=%d\n", ab_settings.aim_keys, ab_settings.larger_view);
         fclose(f);
     }
 }
@@ -44,6 +44,7 @@ static void settings_load(void) {
         char line[80];
         while (fgets(line, sizeof(line), f) != NULL) {
             sscanf(line, "aim_keys=%d", &ab_settings.aim_keys);
+            sscanf(line, "larger_view=%d", &ab_settings.larger_view);
         }
         fclose(f);
     }
@@ -52,18 +53,17 @@ static void settings_load(void) {
 // -view <width> <height>: a larger piece of the level. The engine has -size
 // for that, and allows it for the editor only.
 void setup(int argc, char** argv) {
-    xres = 320;
-    yres = 200;
+    set_filename_prefix(abp_data_dir());
+    set_save_filename_prefix(abp_save_dir());
+    settings_load();
+    xres = ab_settings.larger_view ? 400 : 320;
+    yres = ab_settings.larger_view ? 240 : 200;
     for (int i = 1; i + 2 < argc; i++) {
         if (strcmp(argv[i], "-view") == 0) {
             xres = Max(320, Min(atoi(argv[i + 1]), ABP_MAX_W)) & ~3;
             yres = Max(200, Min(atoi(argv[i + 2]), ABP_MAX_H));
         }
     }
-    set_filename_prefix(abp_data_dir());
-    set_save_filename_prefix(abp_save_dir());
-    settings_load();
-
     // Without this file the game starts with a question about the darkest
     // grey, meant for the monitors of 1996. 16 changes no colour. The
     // question is still in the main menu.
@@ -186,7 +186,6 @@ extern "C" void abp_take_stats(abp_stats_t* out) {
     out->frames     = frames;
     out->convert_us = convert_us;
     out->present_us = present_us;
-    out->delay_us   = 0;
     ab_sound_stats(&out->mix_us, &out->mix_worst);
     frames = convert_us = present_us = 0;
 }

@@ -38,7 +38,7 @@ static void report(const char* line) {
     if (lines >= REPORT_LINES || stopping) {
         return;
     }
-    snprintf(path, sizeof(path), "%s/usb.txt", abp_save_dir());
+    snprintf(path, sizeof(path), "%susb.txt", abp_save_dir());
     FILE* f = fopen(path, lines++ == 0 ? "w" : "a");
     if (f != NULL) {
         fprintf(f, "%u ms: %s\n", (unsigned)abp_ticks_ms(), line);

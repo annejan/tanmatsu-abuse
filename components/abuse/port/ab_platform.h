@@ -99,7 +99,6 @@ typedef struct {
     uint32_t present_us;  // in abp_picture() and abp_present()
     uint32_t mix_us;      // in the sound callback
     uint32_t mix_worst;   // the longest one
-    uint32_t delay_us;    // waiting: the time the game had to spare
 } abp_stats_t;
 void abp_take_stats(abp_stats_t* out);
 // The sizes of the engine's Lisp memory, as text.

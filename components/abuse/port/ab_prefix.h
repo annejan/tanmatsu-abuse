@@ -36,6 +36,14 @@ void  ab_exit(int status) __attribute__((noreturn));
 int   abuse_main(int argc, char* argv[]);  // the main() of game.cpp
 }
 
+#ifdef __riscv
+// int32_t is a long here: the pairs that common.h does not have.
+static inline long Min(long a, int b) { return a < b ? a : b; }
+static inline long Max(long a, int b) { return a > b ? a : b; }
+static inline long Min(int a, long b) { return a < b ? a : b; }
+static inline long Max(int a, long b) { return a > b ? a : b; }
+#endif
+
 #define printf  ab_printf
 #define fprintf ab_fprintf
 #define fopen   ab_fopen

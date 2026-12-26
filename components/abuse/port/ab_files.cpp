@@ -56,6 +56,14 @@ int ab_open(const char* path, int flags, int mode) {
     if (own != NULL && (writes || access(own, R_OK) == 0)) {
         path = own;
     }
+    // The demos of the title screen are in levels/mac/ of the released files,
+    // and the game looks for them in levels/.
+    const char* const data = abp_data_dir();
+    const size_t      n    = strlen(data);
+    if (!writes && strncmp(path, data, n) == 0 && strncmp(path + n, "levels/demo", 11) == 0 && access(path, R_OK) != 0) {
+        snprintf(text, sizeof(text), "%slevels/mac/%s", data, path + n + 7);
+        path = text;
+    }
     // The engine leaves the old file's end behind a shorter new one.
     return open(path, writes && !(flags & O_APPEND) ? flags | O_TRUNC : flags, mode);
 }

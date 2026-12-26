@@ -6,3 +6,10 @@ managed_components/
 sdkconfig
 sdkconfig.old
 out/
+sdkconfig_*
+.IDF_PATH
+.IDF_TOOLS_PATH
+badgelink
+__pycache__
+*.old
+build

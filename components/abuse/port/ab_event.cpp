@@ -55,7 +55,7 @@ const float MOUSE_SPEED = 0.5f;   // pixels of 320 for a count of the mouse
 const int   DEAD_ZONE   = 9000;   // of 32767
 
 // Up to here the engine's own codes (keys.h). -1: nothing.
-enum { AIM_LEFT = 1000, AIM_RIGHT, AIM_UP, AIM_DOWN, TOGGLE, HELP, QUICK_SAVE, QUICK_LOAD };
+enum { AIM_LEFT = 1000, AIM_RIGHT, AIM_UP, AIM_DOWN, TOGGLE, HELP, QUICK_SAVE, QUICK_LOAD, LARGER_VIEW };
 
 int  held[JK_MAX_KEY + 1];  // how many keys and buttons send this code now
 int  sent_by[256];          // what the press of this scancode sent; 0: nothing
@@ -136,6 +136,7 @@ int level_code(uint32_t scancode) {
         case JK_F1: return HELP;
         case JK_F2: return QUICK_SAVE;
         case JK_F3: return QUICK_LOAD;
+        case JK_F4: return LARGER_VIEW;
         case 'm':  // the map of the network game
         case 'c':  // its chat
         case '9':  // a speed test
@@ -152,6 +153,14 @@ void show_keys() {
     show(mouse_used               ? "WASD/arrows move, mouse aims, F2 save"
          : ab_settings.aim_keys   ? "Arrows move, WASD aim, Space fires"
                                   : "WASD move, arrows aim, Space fires");
+}
+
+// 320x200 as the game was made, or 400x240: more of the level, and two pixels
+// of the panel for each one.
+void larger_view() {
+    ab_settings.larger_view = !ab_settings.larger_view;
+    ab_settings_save();
+    show(ab_settings.larger_view ? "View 400x240 from the next start" : "View 320x200 from the next start");
 }
 
 // The last of the 15 places in the engine's own list of saved games.
@@ -363,6 +372,7 @@ int EventHandler::IsPending() {
                     show_keys();
                     break;
                 case HELP: show_keys(); break;
+                case LARGER_VIEW: larger_view(); break;
                 case QUICK_SAVE: quick_save(); break;
                 default: quick_load(); break;
             }

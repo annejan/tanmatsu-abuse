@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+# SPDX-License-Identifier: MIT
+#
+# The engine's static data without start values goes to PSRAM. The port's own
+# stays in internal RAM: the audio task uses the mixer's.
+
+[scheme:ab_extram_bss]
+entries:
+    bss -> extern_ram
+    common -> extern_ram
+
+[mapping:abuse]
+archive: libabuse.a
+entries:
+    if ESP_ALLOW_BSS_SEG_EXTERNAL_MEMORY = y:
+        * (ab_extram_bss)
+        ab_sound (default)
+        ab_event (default)
+        ab_files (default)
+        ab_script (default)
+        ab_setup (default)
+        ab_video (default)
+        ab_input (default)
+        ab_tanmatsu (default)
+        usb_mouse (default)

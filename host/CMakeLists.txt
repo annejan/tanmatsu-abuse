@@ -51,3 +51,20 @@ if(HEAP)
     target_link_options(abhost PRIVATE -static-libstdc++
         -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=strdup)
 endif()
+
+# The same, with the badge's own USB input code above a USB driver that is not
+# real (usb_sim.c). It needs managed_components: build for the badge once.
+set(ROOT ${CMAKE_CURRENT_LIST_DIR}/..)
+set(HID ${ROOT}/managed_components/badgeteam__hid-host)
+set(KIT_HID ${ROOT}/port-kit/components/tpk_badge_hid)
+if(EXISTS ${HID}/src/hid_layout.c AND NOT M32)
+    set(USB_SRCS usb_sim.c ${AB_BASE}/port/ab_input.c ${AB_BASE}/port/usb_mouse.c
+        ${KIT_HID}/src/badge_hid_host.c ${KIT_HID}/src/badge_hid_drivers.c ${HID}/src/hid_layout.c ${HID}/src/hid_gamepad.c)
+    add_executable(abhost_usb ${ALL_SRCS} ${USB_SRCS})
+    target_include_directories(abhost_usb PRIVATE ${AB_INCS} ${OPL}/include ${OPL}/ymfm/src stubs ${KIT_HID}/include
+        ${HID}/include ${HID}/test_native ${ROOT}/managed_components/badgeteam__badge-bsp
+        ${ROOT}/managed_components/espressif__usb_host_hid/include)
+    target_compile_definitions(abhost_usb PRIVATE ABHOST_USB BADGE_HID_NO_NAVIGATION)
+    # hid-host's test folder has an esp_log.h too: ours goes first.
+    target_link_libraries(abhost_usb PRIVATE Threads::Threads m)
+endif()
