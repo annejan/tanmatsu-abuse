@@ -191,8 +191,11 @@ extern "C" void abp_take_stats(abp_stats_t* out) {
     frames = convert_us = present_us = 0;
 }
 
+extern size_t   ab_lisp_peak;  // sources.cmake puts these into lisp.cpp
+extern unsigned ab_lisp_collections;
+
 extern "C" void ab_lisp_stats(char* text, size_t size) {
-    snprintf(text, size, "Lisp: permanent %u of %u, temporary %u of %u",
+    snprintf(text, size, "Lisp: permanent %u of %u, temporary at most %u of %u, %u collections",
              (unsigned)(LSpace::Perm.m_free - LSpace::Perm.m_data), (unsigned)LSpace::Perm.m_size,
-             (unsigned)(LSpace::Tmp.m_free - LSpace::Tmp.m_data), (unsigned)LSpace::Tmp.m_size);
+             (unsigned)ab_lisp_peak, (unsigned)LSpace::Tmp.m_size, ab_lisp_collections);
 }

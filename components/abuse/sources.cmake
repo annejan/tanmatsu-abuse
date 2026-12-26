@@ -23,7 +23,7 @@ if(NOT lisp_list MATCHES "trig\\.cpp")
 endif()
 list(FILTER AB_SRCS EXCLUDE REGEX "/imlib/event\\.cpp$")
 
-set(AB_CHANGED_NAMES game.cpp loadgame.cpp menu.cpp imlib/specs.cpp)
+set(AB_CHANGED_NAMES game.cpp loadgame.cpp menu.cpp imlib/image.cpp imlib/specs.cpp lisp/lisp.cpp)
 foreach(name ${AB_CHANGED_NAMES})
     list(REMOVE_ITEM AB_SRCS ${AB_SRC}/${name})
 endforeach()
@@ -64,6 +64,24 @@ function(ab_make_changed_sources folder)
     # Its files through the port (ab_files.cpp).
     ab_change(${folder}/new/imlib/specs.cpp "fd=open(" "fd=ab_open(")
     ab_change(${folder}/new/imlib/specs.cpp "fd = open(" "fd = ab_open(")
+    # A part that starts left of or above its picture moved the wrong way: the
+    # pointer at the top edge read memory in front of the screen.
+    ab_change(${folder}/new/imlib/image.cpp "    pos += Min(aa, ivec2(0));\n    aa += Min(aa, ivec2(0));\n    bb = Min(bb, im->m_size);" "    pos -= Min(aa, ivec2(0));\n    aa -= Min(aa, ivec2(0));\n    bb = Min(bb, im->m_size);")
+    # The reference kept the address of a temporary: the garbage collector
+    # read and wrote a place on the stack that had another use by then.
+    ab_change(${folder}/new/lisp/lisp.cpp "    PtrRef ref1(this);\n" "    LObject *self = this;\n    PtrRef ref1(self);\n")
+    # A collection moves the space to other memory. A mark from before it is
+    # then an address in freed memory: leave the space as it is.
+    ab_change(${folder}/new/lisp/lisp.cpp "    m_free = (uint8_t *)val;\n" "    if ((uint8_t *)val >= m_data && (uint8_t *)val <= m_free)\n        m_free = (uint8_t *)val;\n")
+    # And start with spaces that a game does not fill: they were 4 KB, and
+    # grew by half, with a copy, some thirty times at the start.
+    ab_change(${folder}/new/lisp/lisp.cpp "(uint8_t *)malloc(0x1000);\n    LSpace::Tmp.m_size = 0x1000;" "(uint8_t *)malloc(0x40000);\n    LSpace::Tmp.m_size = 0x40000;")
+    ab_change(${folder}/new/lisp/lisp.cpp "(uint8_t *)malloc(0x1000);\n    LSpace::Perm.m_size = 0x1000;" "(uint8_t *)malloc(0x60000);\n    LSpace::Perm.m_size = 0x60000;")
+    # For the heartbeat line: how full the temporary space was, and how often
+    # the collector ran.
+    ab_change(${folder}/new/lisp/lisp.cpp "    void *ret = m_free;\n    m_free += size;\n" "    void *ret = m_free;\n    m_free += size;\n    if (this == &LSpace::Tmp && (size_t)(m_free - m_data) > ab_lisp_peak) ab_lisp_peak = m_free - m_data;\n")
+    ab_change(${folder}/new/lisp/lisp.cpp "    if (size > GetFree())\n    {\n        if (this" "    if (size > GetFree())\n    {\n        ab_lisp_collections++;\n        if (this")
+    ab_change(${folder}/new/lisp/lisp.cpp "void *LSpace::Mark()" "size_t ab_lisp_peak;\nunsigned ab_lisp_collections;\n\nvoid *LSpace::Mark()")
 
     # Only a real change touches the file that the compiler reads.
     foreach(name ${AB_CHANGED_NAMES})
