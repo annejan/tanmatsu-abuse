@@ -90,6 +90,18 @@ void mix_voice(voice_t* v, int32_t* out, int frames) {
     v->part = part;
 }
 
+// Loud moments (several explosions at once) are bent, not cut off: above
+// 3/4 of the full scale a step of 4 becomes 1.
+int16_t squeeze(int32_t s) {
+    const int32_t KNEE = 24576;
+    if (s > KNEE) {
+        s = Min(KNEE + (s - KNEE) / 4, 32767);
+    } else if (s < -KNEE) {
+        s = Max(-KNEE + (s + KNEE) / 4, -32768);
+    }
+    return (int16_t)s;
+}
+
 // On the audio task.
 void fill(int16_t* samples, int frames) {
     const uint32_t start = abp_micros();
@@ -104,8 +116,7 @@ void fill(int16_t* samples, int frames) {
             }
         }
         for (int i = 0; i < 2 * n; i++) {
-            const int32_t s = mixed[i];
-            samples[i]      = (int16_t)(s > 32767 ? 32767 : s < -32768 ? -32768 : s);
+            samples[i] = squeeze(mixed[i]);
         }
         samples += 2 * n;
         frames -= n;
@@ -278,8 +289,22 @@ void sound_effect::play(int volume, int, int panpot) {
     if (!enabled || m_chunk == NULL || volume <= 0) {
         return;
     }
+    // 256 would be the full scale. The files use all of their 8 bits, and
+    // several of them sound at once: a third of it.
+    const int level = Min(volume, 127) * 2 / 3;
+    const int left = level * Min(panpot, 128) / 128, right = level * Min(255 - panpot, 128) / 128;
     abp_audio_lock();
     voice_t* use = NULL;
+    for (voice_t& v : voices) {
+        if (v.chunk == m_chunk && v.at < 64) {
+            // Eighteen ants wake up in one tick: the same samples on top of
+            // each other are only louder. One voice, as loud as the nearest.
+            v.left  = Max(v.left, left);
+            v.right = Max(v.right, right);
+            abp_audio_unlock();
+            return;
+        }
+    }
     for (voice_t& v : voices) {
         if (v.chunk == NULL) {
             use = &v;
@@ -290,9 +315,7 @@ void sound_effect::play(int volume, int, int panpot) {
             use = &v;
         }
     }
-    // Two shots at once must not clip: half of the full scale at most.
-    const int level = Min(volume, 127);
-    *use            = {m_chunk, 0, 0, level * Min(panpot, 128) / 128, level * Min(255 - panpot, 128) / 128};
+    *use = {m_chunk, 0, 0, left, right};
     abp_audio_unlock();
 }
 

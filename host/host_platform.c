@@ -107,7 +107,26 @@ static void* sound_main(void* arg) {
     return NULL;
 }
 
+// The game has a stack of its own, painted, to see how much of it it uses.
+#define STACK (8 << 20)
+static uint8_t* stack;
+#ifdef ABHOST_HEAP
+extern size_t   heap_now, heap_peak, heap_largest;
+extern unsigned heap_blocks;
+#endif
+
 static void __attribute__((noreturn)) finish(void) {
+    size_t unused = 0;
+    while (unused < STACK && stack[unused] == 0xa5) {
+        unused++;
+    }
+    char lisp[120];
+    ab_lisp_stats(lisp, sizeof(lisp));
+    printf("host: game stack %zu bytes; %s\n", STACK - unused, lisp);
+#ifdef ABHOST_HEAP
+    printf("host: heap now %zu, peak %zu, largest block %zu, blocks %u\n", heap_now, heap_peak, heap_largest,
+           heap_blocks);
+#endif
     abp_stats_t s;
     abp_take_stats(&s);
     printf("host: %d pictures in %u ms; mixer %.2f ms a second of sound; heap %zu; real time %.1f s\n", frames,
@@ -232,6 +251,18 @@ void abp_exit(int status, const char* why) {
     finish();
 }
 
+static char* args[32] = {"abuse"};
+static int   arg_count = 1;
+
+static void* game_main(void* unused) {
+    (void)unused;
+    if (getenv("ABHOST_COUNT") != NULL) {
+        count_start(getenv("ABHOST_COUNT"));
+    }
+    abuse_main(arg_count, args);
+    abp_exit(0, "");
+}
+
 int main(int argc, char* argv[]) {
     if (argc < 4) {
         fprintf(stderr, "abhost <data folder> <output folder> <seconds> [script] -- [the engine's options]\n");
@@ -258,14 +289,15 @@ int main(int argc, char* argv[]) {
     if (at < argc && strcmp(argv[at], "--") == 0) {
         at++;
     }
-    char* args[32] = {"abuse"};
-    int   n        = 1;
-    while (at < argc && n < 31) {
-        args[n++] = argv[at++];
+    while (at < argc && arg_count < 31) {
+        args[arg_count++] = argv[at++];
     }
-    if (getenv("ABHOST_COUNT") != NULL) {
-        count_start(getenv("ABHOST_COUNT"));
-    }
-    abuse_main(n, args);
-    abp_exit(0, "");
+    stack = memalign(65536, STACK);
+    memset(stack, 0xa5, STACK);
+    pthread_attr_t attr;
+    pthread_t      game;
+    pthread_attr_init(&attr);
+    pthread_attr_setstack(&attr, stack, STACK);
+    pthread_create(&game, &attr, game_main, NULL);
+    pthread_join(game, NULL);
 }

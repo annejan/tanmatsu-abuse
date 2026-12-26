@@ -14,6 +14,7 @@
 #include "imlib/jdir.h"
 #include "imlib/timing.h"
 #include "keys.h"
+#include "lisp.h"
 #include "sdlport/errorui.h"
 #include "sdlport/joy.h"
 #include "specs.h"
@@ -48,13 +49,13 @@ static void settings_load(void) {
     }
 }
 
-// The larger sizes have the light effects only with the change of
-// sources.cmake. -size is upstream's own option.
+// -view <width> <height>: a larger piece of the level. The engine has -size
+// for that, and allows it for the editor only.
 void setup(int argc, char** argv) {
     xres = 320;
     yres = 200;
     for (int i = 1; i + 2 < argc; i++) {
-        if (strcmp(argv[i], "-size") == 0) {
+        if (strcmp(argv[i], "-view") == 0) {
             xres = Max(320, Min(atoi(argv[i + 1]), ABP_MAX_W)) & ~3;
             yres = Max(200, Min(atoi(argv[i + 2]), ABP_MAX_H));
         }
@@ -188,4 +189,10 @@ extern "C" void abp_take_stats(abp_stats_t* out) {
     out->delay_us   = 0;
     ab_sound_stats(&out->mix_us, &out->mix_worst);
     frames = convert_us = present_us = 0;
+}
+
+extern "C" void ab_lisp_stats(char* text, size_t size) {
+    snprintf(text, size, "Lisp: permanent %u of %u, temporary %u of %u",
+             (unsigned)(LSpace::Perm.m_free - LSpace::Perm.m_data), (unsigned)LSpace::Perm.m_size,
+             (unsigned)(LSpace::Tmp.m_free - LSpace::Tmp.m_data), (unsigned)LSpace::Tmp.m_size);
 }

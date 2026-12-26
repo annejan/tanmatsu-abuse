@@ -102,6 +102,8 @@ typedef struct {
     uint32_t delay_us;    // waiting: the time the game had to spare
 } abp_stats_t;
 void abp_take_stats(abp_stats_t* out);
+// The sizes of the engine's Lisp memory, as text.
+void ab_lisp_stats(char* text, size_t size);
 
 // The engine's main() (game.cpp).
 int abuse_main(int argc, char* argv[]);

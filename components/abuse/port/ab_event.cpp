@@ -27,6 +27,7 @@
 
 #include "ab_engine.h"
 #include "ab_platform.h"
+#include "cache.h"
 #include "demo.h"
 #include "event.h"
 #include "filter.h"
@@ -167,7 +168,14 @@ void quick_save() {
     if (last != NULL && !NILP(last)) {
         last->SetNumber(QUICK_SLOT);
     }
-    show(current_level->save(name, 1) ? "Saved. F3 loads it" : "Not saved: is the card full?");
+    const bool saved = current_level->save(name, 1) != 0;
+    show(saved ? "Saved. F3 loads it" : "Not saved: is the card full?");
+    // A level that shows a text of its own covers ours: the sound of the
+    // game's save consoles tells it too.
+    LSymbol* sound = LSymbol::Find("SAVE_SND");
+    if (saved && sound != NULL && !NILP(sound) && DEFINEDP(sound->GetValue())) {
+        cache.sfx(lnumber_value(sound->GetValue()))->play(127);
+    }
 }
 
 void quick_load() {
@@ -188,17 +196,25 @@ float turn_to(float from, float to, float most) {
     return remainderf(from + (d > most ? most : d < -most ? -most : d), 2 * PI_F);
 }
 
+// The buttons that the keys are for now: of the last window, which is on
+// top, or of the main menu.
+InputManager* menu_fields(Jwindow** window) {
+    *window = NULL;
+    for (Jwindow* w = wm != NULL ? wm->m_first : NULL; w != NULL; w = w->next) {
+        if (!w->is_hidden() && w->inm != NULL && w->inm->m_first != NULL) {
+            *window = w;
+        }
+    }
+    return *window != NULL ? (*window)->inm : ab_menu_fields;
+}
+
 // An arrow key in a menu: where the pointer goes, which selects the button
 // there. False: there is no button on that side, and the key is the button's
 // own (a slider). The engine itself knows only the mouse and the Tab key.
+// key 0: the first button.
 bool next_field(int key, ivec2 from, ivec2* to) {
-    Jwindow* window = NULL;
-    for (Jwindow* w = wm->m_first; w != NULL; w = w->next) {
-        if (!w->is_hidden() && w->inm != NULL && w->inm->m_first != NULL) {
-            window = w;  // the last one is on top
-        }
-    }
-    InputManager* fields = window != NULL ? window->inm : ab_menu_fields;
+    Jwindow*      window;
+    InputManager* fields = menu_fields(&window);
     if (fields == NULL) {
         return false;
     }
@@ -222,8 +238,8 @@ bool next_field(int key, ivec2 from, ivec2* to) {
             }
         }
     }
-    ifield* best = at == NULL ? first : NULL;
-    if (at != NULL) {
+    ifield* best = at == NULL || key == 0 ? first : NULL;
+    if (best == NULL) {
         const box_t a    = area(at);
         int         most = 1 << 30;
         for (ifield* f = fields->m_first; f != NULL; f = f->next) {
@@ -390,6 +406,17 @@ int EventHandler::IsPending() {
             }
         } else {
             angle_mode = false;
+        }
+    }
+    // A menu or a window that opens: without a mouse the pointer goes to its
+    // first button, so that Enter works at once.
+    static InputManager* menu_was;
+    Jwindow*             window;
+    InputManager*        menu = level ? NULL : menu_fields(&window);
+    if (menu != menu_was) {
+        menu_was = menu;
+        if (menu != NULL && !mouse_used && next_field(0, m_pos, &m_pos)) {
+            push(EV_MOUSE_MOVE, 0);
         }
     }
 

@@ -52,6 +52,8 @@ function(ab_make_changed_sources folder)
     # A space between the folder and the name: hardness.lsp was written to a
     # file that nothing reads, and the difficulty was "hard" at each start.
     ab_change(${folder}/new/game.cpp "sprintf(tmp_name, \"%s %s\"," "snprintf(tmp_name, sizeof(tmp_name), \"%s%s\",")
+    # Pictures larger than 320x200 had no light effects: a limit of 1996.
+    ab_change(${folder}/new/game.cpp "if(xres * yres <= 64000)" "if(xres * yres <= 800 * 480)")
     # The folder of the saved games did not fit in the name, and a file that
     # is not there was closed.
     ab_change(${folder}/new/loadgame.cpp "char name[20];" "char name[255];")
