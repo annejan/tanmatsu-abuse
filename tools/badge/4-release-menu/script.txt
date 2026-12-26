@@ -1,0 +1,17 @@
+# the menu, the gamma window, a new game, save and load, the menu again, quit
+15000 key 41
+19000 shot
+20000 key 81
+21000 key 82
+22000 key 40
+27000 shot
+28000 key 59
+29500 down 7
+31000 up 7
+32000 key 60
+35000 shot
+36000 key 41
+37500 shot
+38000 key 81
+40000 quit
+45000 end

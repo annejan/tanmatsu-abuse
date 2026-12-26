@@ -4,8 +4,7 @@
 #
 # Writes metadata/LICENSE, the licence file that goes into the app
 # repository package with the binary: the overview (LICENSE), then the full
-# text of every licence in LICENSES/. The GPL and the LGPL ask that their
-# text travel with the program.
+# text of every licence in LICENSES/.
 #   tools/mklicense.sh
 
 set -euo pipefail

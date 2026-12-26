@@ -1,0 +1,54 @@
+Abuse for Tanmatsu
+==================
+
+This app is built from the source of Abuse (Crack dot Com, 1996), as kept at
+https://github.com/Xenoveritas/abuse. It needs the files of the game, which
+are not part of this app or repository. The parts have these licences.
+LICENSES/ has every licence text; REUSE.toml and the SPDX header of each
+source file say which file is under which.
+
+1. Abuse (components/abuse/abuse, a git submodule at be3f22e). The engine
+   was released into the public domain: copyright (c) 1995 Crack dot Com,
+   with changes (c) 2005-2011 Sam Hocevar and others, also in the public
+   domain. In the app are also, under the WTFPL, version 2:
+   - src/lol: copyright (c) 2010-2011 Sam Hocevar;
+   - src/sdlport/hmi.cpp, hmi.h: copyright (c) 2011 Jochen Schleu;
+   - src/sdlport/errorui.h: copyright (c) 2014 Daniel Potter.
+   The files of Abuse that are under the GNU GPL (the rest of src/sdlport,
+   and src/imlib/event.cpp) are NOT in the app: components/abuse/port has
+   its own code in their place. The build changes a copy of some files:
+   components/abuse/sources.cmake lists each change.
+
+2. ymfm (components/opl/ymfm, a git submodule at 7c14828), the OPL3
+   emulator: copyright (c) 2021 Aaron Giles, under the 3-clause BSD licence.
+
+3. The instruments of the music (components/abuse/port/genmidi_freedoom.h):
+   copyright (c) 2001-2024 Contributors to the Freedoom project, under the
+   3-clause BSD licence.
+
+4. tanmatsu-port-kit (port-kit, a git submodule): copyright (c) 2026
+   Anne Jan Brouwer. The SPDX header of each of its files gives the licence:
+   MIT, BSD-2-Clause, or Unlicense OR CC0-1.0.
+
+5. The Tanmatsu port (main, host, tools, components/abuse/port and shim,
+   components/opl but for ymfm, the build files) is copyright (c) 2026
+   Anne Jan Brouwer, under the MIT licence; some build files are CC0-1.0.
+   The icons are original art, under the MIT licence.
+
+6. The app binary also has these libraries in it. They are not in this
+   repository: the build gets them from ESP-IDF and from the component
+   registry (dependencies.lock has the versions).
+   - ESP-IDF v6.0.2 and the Espressif components for USB and the display
+     panel: copyright (c) Espressif Systems (Shanghai) CO LTD, under the
+     Apache License, version 2.0. ESP-IDF has parts by others, under their
+     own licences: see "Copyrights and Licenses" in its documentation.
+   - badge-bsp and the Nicolai Electronics drivers for the audio codec, the
+     panel and the coprocessor: copyright (c) 2025 Nicolai Electronics,
+     badge-bsp also (c) 2024 Orange-Murker, under the MIT licence.
+   - hid-host: copyright (c) 2026 Anne Jan Brouwer, under the MIT licence.
+   - pax-gfx: copyright (c) 2021-2026 Julian Scheffers, under the MIT
+     licence.
+   - bmi270: copyright (c) 2025 Nicolai Electronics and (c) 2023 Bosch
+     Sensortec GmbH, under the BSD 3-Clause licence.
+
+This port is not made, endorsed or supported by the authors of the game.
