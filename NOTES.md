@@ -15,7 +15,7 @@ None yet.
   setup in place of `src/sdlport`. That is also what keeps the GPL out.
 - Data folder `/sd/abuse`, saves in `/sd/abuse/saves`. The game's own folder is
   never written.
-- 320x200 with pixels of 1.2 (4:3), as in 1996. F4 sets 400x240, which is
+- 400x240 (since 0.1.0), or by F4 320x200 with pixels of 1.2 (4:3), as in 1996. 400x240 is
   exactly 2x on the panel, from the next start. `-view w h` in `args.txt` sets
   any size, for tests. The human should choose the default after seeing both.
 - Game on core 0 (stack 128 KB in PSRAM), sound and picture on core 1. The
@@ -89,7 +89,7 @@ minutes for 283 files). Folder to claim: `/sd/abuse`. The app is 17 pages of App
    `args.txt` and `script.txt` in `/sd/abuse`, delete `/sd/abuse/test-record.txt`,
    start the app, wait 85 s; it goes back to the launcher by itself. Fetch
    `test-record.txt`, `log.txt` and `shot*.raw` (`port-kit/tools/shot2png.py`).
-2. Install the release build, the same with `4-...` (40 s; ends by the quit).
+2. Install the release build, the same with `4-...` (65 s; ends by the quit).
 3. Delete `args.txt` and `script.txt`. **An app with `script.txt` on the card
    plays that at every start.**
 4. A person: two minutes of play, by ear and by hand.
@@ -155,11 +155,36 @@ music; without `netlevel`, `levels/mac` and the add-ons pong, bong and example),
 no script, no saved game. Not on the card: the fRaBs add-ons of the full
 package.
 
+## After the first slot (PC only)
+
+- 400x240 is the default. F4 changes it to 320x200 and back, in the main menu
+  and in a level, from the next start; the menu shows the view and the key.
+- The files stay in memory (`ab_files.cpp`): after the start a task on the
+  sound's core, below it, reads `art`, `sfx` and `levels` whole, into buffers on
+  128 bytes: 252 files, 13 MB with `levels/mac` (about 12 MB without). It stops
+  when less than 6 MB would be left. Until a file is there the engine reads the
+  card as before. On a PC, levels 2 and 18, 60 s: 82 and 114 opens after the
+  start, all from memory; only two names that do not exist (`.cpf`, `.hmi`) are
+  still looked up on the card at a load. The pictures are the same with and
+  without it. **Not measured on the badge**: the time it takes, and whether the
+  stalls of 100 to 700 ms are gone.
+- The heartbeat has `files: card N, memory N` for each 5 s, and the record has
+  a line when the reading is done and one for each level that starts.
+- Script 4 starts a new game from any menu: down to the last button, then five
+  up. Three runs in a row on a PC, with the saved game of the run before, all
+  went to level 0.
+
+What the next slot must check, about 5 minutes: the release build with script 4
+(70 s), and the debug build with script 2 (80 s): the line "files in memory",
+`busy at most` in the windows without a picture written, `files: card` at 0
+in play, PSRAM least above 10 MB. Data: `/sd/abuse` has it.
+
 ## Builds
 
 | Date | What | Size |
 |---|---|---|
-| 2026-12-26 | first builds, debug and release, not run | 1,083,648 and 916,496 bytes |
+| 2026-12-26 | first builds, debug and release, c8898c5; the ones of the first slot | 1,083,648 and 916,496 bytes |
+| 2026-12-26 | 0.1.0 candidate, files in memory, not run on a badge | about the same |
 
 ## Lessons for the skill
 

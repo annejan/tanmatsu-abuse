@@ -4,9 +4,9 @@
 Crack dot Com (1996), on the [Tanmatsu](https://tanmatsu.cloud) badge
 (ESP32-P4, 800x480, no GPU).
 
-**Status:** plays on a PC with the same engine and platform code, and builds for
-the badge. It ran on a badge with scripted input at 15 frames a second; nobody
-has played it there yet. `NOTES.md` has what was tested and measured.
+**Status:** runs on the badge at the game's own 15 frames a second, with sound.
+Scripts tested it there; nobody has played it by hand yet. `NOTES.md` has what
+was tested and measured.
 
 You need the files of the game. The app and this repository contain none.
 
@@ -41,10 +41,12 @@ distributed with Abuse, unchanged. The rest was released into the public domain
 | F1 or H | show the keys |
 | F2 | save |
 | F3 | load what F2 saved |
-| F4 | larger view (400x240) on or off, from the next start |
+| F4 | the view: 400x240, or 320x200 as in 1996, from the next start |
 | Esc | menu; back |
 | Volume keys | volume |
 | Power button | leave the game |
+
+The main menu shows the view and its key in the lower left corner.
 
 In menus the arrows go from button to button and Enter presses. After you died,
 press Space.

@@ -1,1 +1,1 @@
--f levels/level02.spe
+-view 320 200 -f levels/level02.spe

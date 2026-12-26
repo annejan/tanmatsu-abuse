@@ -68,6 +68,9 @@ static void __attribute__((noreturn)) quit_to_launcher(void) {
     // Nothing may keep running that could hold the badge on a blank screen:
     // the sound, the last picture, USB.
     tpk_audio_stop();
+    for (int i = 0; i < 50 && !ab_files_stop(); i++) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
     if (display_ready) {
         tpk_display_present_wait_ms(500);
     }
@@ -183,13 +186,15 @@ static void extra(char* text, size_t size) {
     waited_us = busy_worst = 0;
     char lisp[120];
     ab_lisp_stats(lisp, sizeof(lisp));
+    unsigned card, memory;
+    ab_files_stats(&card, &memory);
     snprintf(text, size,
              "a frame: busy at most %u us, convert %u us, present %u us; spare %u ms/s; sound %u ms/s, worst block %u us; "
-             "idle %d%% %d%%; shown %u, replaced %u; %s",
+             "idle %d%% %d%%; shown %u, replaced %u; files: card %u, memory %u; %s",
              (unsigned)worst,
              (unsigned)(s.convert_us / frames), (unsigned)(s.present_us / frames),
              (unsigned)(ms ? waited / ms : 0), (unsigned)(ms ? s.mix_us / ms : 0), (unsigned)s.mix_worst, idle[0],
-             idle[1], (unsigned)d.presented, (unsigned)d.replaced, lisp);
+             idle[1], (unsigned)d.presented, (unsigned)d.replaced, card, memory, lisp);
 }
 
 // The power button. The game gets a quit request and ends. A game that loads
@@ -330,6 +335,29 @@ void abp_pad(abp_pad_t* out) {
     if (scripted) {
         ab_script_pad(out);
     }
+}
+
+// 128 bytes is the cache line: only then the card writes straight into PSRAM.
+void* abp_large_alloc(size_t size) {
+    return heap_caps_aligned_alloc(128, (size + 127) & ~(size_t)127, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+}
+
+void abp_large_release(void* data) {
+    heap_caps_free(data);
+}
+
+size_t abp_large_free(void) {
+    return heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+}
+
+static void background_task(void* arg) {
+    ((void (*)(void))arg)();
+    vTaskDelete(NULL);
+}
+
+// Below the game and the sound, on the sound's core: that one has room.
+bool abp_background(void (*work)(void)) {
+    return xTaskCreatePinnedToCore(background_task, "ab-files", 6144, (void*)work, 2, NULL, 1) == pdPASS;
 }
 
 bool abp_audio_start(abp_audio_fill_t fill) {

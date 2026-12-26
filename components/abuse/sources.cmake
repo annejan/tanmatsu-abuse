@@ -60,10 +60,16 @@ function(ab_make_changed_sources folder)
     ab_change(${folder}/new/loadgame.cpp "    fclose(fp);\n  }\n\n  if (last_free)" "    if (fp) fclose(fp);\n  }\n\n  if (last_free)")
     # The arrow keys jump from button to button (ab_event.cpp).
     ab_change(${folder}/new/menu.cpp "    inm->clear_current();\n" "    inm->clear_current();\n    extern InputManager *ab_menu_fields;\n    ab_menu_fields = inm;\n")
+    # What F4 does, on the screen.
+    ab_change(${folder}/new/menu.cpp "    main_screen->AddDirty(ivec2(0), ivec2(320, 200));\n" "    main_screen->AddDirty(ivec2(0), ivec2(320, 200));\n    extern void ab_menu_view();\n    ab_menu_view();\n")
     ab_change(${folder}/new/menu.cpp "    delete inm;\n" "    ab_menu_fields = NULL;\n    delete inm;\n")
     # Its files through the port (ab_files.cpp).
     ab_change(${folder}/new/imlib/specs.cpp "fd=open(" "fd=ab_open(")
     ab_change(${folder}/new/imlib/specs.cpp "fd = open(" "fd = ab_open(")
+    ab_change(${folder}/new/imlib/specs.cpp "::read(fd" "ab_read(fd")
+    ab_change(${folder}/new/imlib/specs.cpp " lseek(fd" " ab_lseek(fd")
+    ab_change(${folder}/new/imlib/specs.cpp "=lseek(fd" "=ab_lseek(fd")
+    ab_change(${folder}/new/imlib/specs.cpp " close(fd)" " ab_close(fd)")
     # A part that starts left of or above its picture moved the wrong way: the
     # pointer at the top edge read memory in front of the screen.
     ab_change(${folder}/new/imlib/image.cpp "    pos += Min(aa, ivec2(0));\n    aa += Min(aa, ivec2(0));\n    bb = Min(bb, im->m_size);" "    pos -= Min(aa, ivec2(0));\n    aa -= Min(aa, ivec2(0));\n    bb = Min(bb, im->m_size);")

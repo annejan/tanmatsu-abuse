@@ -32,6 +32,9 @@ int   ab_printf(const char* format, ...) __attribute__((format(printf, 1, 2)));
 int   ab_fprintf(FILE* f, const char* format, ...) __attribute__((format(printf, 2, 3)));
 FILE* ab_fopen(const char* path, const char* mode);
 int   ab_open(const char* path, int flags, int mode = 0);
+int   ab_read(int fd, void* buffer, size_t count);
+long  ab_lseek(int fd, long offset, int whence);
+int   ab_close(int fd);
 void  ab_exit(int status) __attribute__((noreturn));
 int   abuse_main(int argc, char* argv[]);  // the main() of game.cpp
 }

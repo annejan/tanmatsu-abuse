@@ -12,6 +12,7 @@
 // long run takes seconds. The sound is then made on the game's thread.
 // ABHOST_COUNT=<file>: with ABHOST_FAST, the instructions between two waits
 // of the game's thread, one line for each wait of 10 ms and more.
+// ABHOST_CARD=1: every file from the disk, none kept in memory.
 //
 // abhost_usb is the same with the badge's own USB input code (usb_sim.c). It
 // needs the PC's clock.
@@ -127,6 +128,9 @@ static void __attribute__((noreturn)) finish(void) {
     printf("host: heap now %zu, peak %zu, largest block %zu, blocks %u\n", heap_now, heap_peak, heap_largest,
            heap_blocks);
 #endif
+    unsigned card, memory;
+    ab_files_stats(&card, &memory);
+    printf("host: %u files opened on the card, %u in memory\n", card, memory);
     abp_stats_t s;
     abp_take_stats(&s);
     printf("host: %d pictures in %u ms; mixer %.2f ms a second of sound; heap %zu; real time %.1f s\n", frames,
@@ -205,6 +209,37 @@ void abp_pad(abp_pad_t* out) {
     *out = (abp_pad_t){0};
     ab_script_pad(out);
 #endif
+}
+
+void* abp_large_alloc(size_t size) {
+    return malloc(size);
+}
+
+void abp_large_release(void* data) {
+    free(data);
+}
+
+size_t abp_large_free(void) {
+    return (size_t)20 << 20;
+}
+
+static void* background_main(void* work) {
+    ((void (*)(void))work)();
+    return NULL;
+}
+
+// With the clock that jumps, at once: a run then gives the same each time.
+// ABHOST_CARD=1: not at all, to compare.
+bool abp_background(void (*work)(void)) {
+    if (getenv("ABHOST_CARD") != NULL) {
+        return false;
+    }
+    if (fast) {
+        work();
+        return true;
+    }
+    pthread_t thread;
+    return pthread_create(&thread, NULL, background_main, (void*)work) == 0 && pthread_detach(thread) == 0;
 }
 
 bool abp_audio_start(abp_audio_fill_t fill) {

@@ -22,7 +22,7 @@
 
 void ab_sound_stats(uint32_t* us, uint32_t* worst);
 
-ab_settings_t ab_settings;
+ab_settings_t ab_settings = {0, 1};
 
 static const char* settings_path(void) {
     static char path[120];
@@ -194,7 +194,7 @@ extern size_t   ab_lisp_peak;  // sources.cmake puts these into lisp.cpp
 extern unsigned ab_lisp_collections;
 
 extern "C" void ab_lisp_stats(char* text, size_t size) {
-    snprintf(text, size, "Lisp: permanent %u of %u, temporary at most %u of %u, %u collections",
-             (unsigned)(LSpace::Perm.m_free - LSpace::Perm.m_data), (unsigned)LSpace::Perm.m_size,
+    snprintf(text, size, "Lisp %u of %u KB, temporary at most %u of %u, %u collections",
+             (unsigned)(LSpace::Perm.m_free - LSpace::Perm.m_data) / 1024, (unsigned)LSpace::Perm.m_size / 1024,
              (unsigned)ab_lisp_peak, (unsigned)LSpace::Tmp.m_size, ab_lisp_collections);
 }

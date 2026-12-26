@@ -88,6 +88,21 @@ void abp_log(bool error, const char* line);
 const char* abp_data_dir(void);
 const char* abp_save_dir(void);
 
+// Memory for whole files, where reads from the card are fast; its end; and how
+// much there is.
+void*  abp_large_alloc(size_t size);
+void   abp_large_release(void* data);
+size_t abp_large_free(void);
+// Runs `work` once beside the game, after everything that is urgent.
+bool   abp_background(void (*work)(void));
+
+// ab_files.cpp: reads the game's files into memory, in the background. Once.
+void ab_files_keep(void);
+// Asks it to stop. True: it has.
+bool ab_files_stop(void);
+// How many files the engine opened since the last call.
+void ab_files_stats(unsigned* card, unsigned* memory);
+
 // The end of the program. status 0 is a normal end. `why` is the last line
 // the engine wrote.
 void abp_exit(int status, const char* why) __attribute__((noreturn));

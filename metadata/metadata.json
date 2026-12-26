@@ -19,7 +19,7 @@
       "targets": [
         "tanmatsu"
       ],
-      "revision": 0,
+      "revision": 1,
       "bsp_version": 2,
       "type": "appfs",
       "executable": "abuse.bin"

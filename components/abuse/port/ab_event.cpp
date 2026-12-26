@@ -42,6 +42,7 @@
 int  get_key_binding(char const* dir, int i);
 
 int        playing_state(int state);
+void       ab_menu_view();
 
 InputManager* ab_menu_fields;  // the buttons of the main menu (menu.cpp)
 
@@ -81,7 +82,7 @@ int plain_code(uint32_t scancode, bool shift) {
     if (scancode >= 4 && scancode < 4 + sizeof(low) - 1) {
         return (uint8_t)(shift ? high : low)[scancode - 4];
     }
-    if (scancode >= 58 && scancode <= 67) {
+    if (scancode >= 58 && scancode <= 67 && scancode != 61) {
         return JK_F1 + (int)scancode - 58;
     }
     switch (scancode) {
@@ -97,6 +98,7 @@ int plain_code(uint32_t scancode, bool shift) {
         case 81: return JK_DOWN;
         case 82: return JK_UP;
         case 88: return JK_ENTER;
+        case 61: return ab_menu_fields != NULL ? LARGER_VIEW : JK_F1 + 3;
         case 224: return JK_CTRL_L;
         case 225: return JK_SHIFT_L;
         case 226: return JK_ALT_L;
@@ -136,7 +138,8 @@ int level_code(uint32_t scancode) {
         case JK_F1: return HELP;
         case JK_F2: return QUICK_SAVE;
         case JK_F3: return QUICK_LOAD;
-        case JK_F4: return LARGER_VIEW;
+        case JK_F4:
+        case LARGER_VIEW: return LARGER_VIEW;
         case 'm':  // the map of the network game
         case 'c':  // its chat
         case '9':  // a speed test
@@ -155,12 +158,16 @@ void show_keys() {
                                   : "WASD move, arrows aim, Space fires");
 }
 
-// 320x200 as the game was made, or 400x240: more of the level, and two pixels
-// of the panel for each one.
+// 400x240, two pixels of the panel for each one, or 320x200 as the game was
+// made: less of the level, and larger.
 void larger_view() {
     ab_settings.larger_view = !ab_settings.larger_view;
     ab_settings_save();
-    show(ab_settings.larger_view ? "View 400x240 from the next start" : "View 320x200 from the next start");
+    if (in_level()) {
+        show(ab_settings.larger_view ? "View 400x240 from the next start" : "View 320x200 from the next start");
+    } else {
+        ab_menu_view();
+    }
 }
 
 // The last of the 15 places in the engine's own list of saved games.
@@ -280,6 +287,26 @@ int axis(int value) {
 
 }  // namespace
 
+// In the lower left corner of the main menu: the size of the view and its key.
+void ab_menu_view() {
+    if (ab_menu_fields == NULL || wm == NULL) {
+        return;
+    }
+    JCFont* const font = wm->font();
+    const ivec2   size = font->Size();
+    const ivec2   at(3, yres - 2 * size.y - 4);
+    const bool        same  = (ab_settings.larger_view != 0) == (xres == 400);
+    const char* const wants = ab_settings.larger_view ? "400x240" : "320x200";
+    char              line[2][20];
+    snprintf(line[0], sizeof(line[0]), "%s %s", same ? "View" : "Next", wants);
+    snprintf(line[1], sizeof(line[1]), "F4 changes");
+    main_screen->Bar(at, at + ivec2(12 * size.x, 2 * size.y + 1), wm->black());
+    for (int i = 0; i < 2; i++) {
+        font->PutString(main_screen, at + ivec2(0, i * (size.y + 1)), line[i], wm->medium_color());
+    }
+    main_screen->AddDirty(at, at + ivec2(12 * size.x + 1, 2 * size.y + 2));
+}
+
 EventHandler::EventHandler(image* screen, palette* pal) {
     m_screen              = screen;
     m_pending             = 0;
@@ -339,6 +366,9 @@ int EventHandler::IsPending() {
         ev->window       = NULL;
         Push(ev);
     };
+    if (the_game != NULL) {
+        ab_files_keep();  // the start is over: the engine asks for keys
+    }
     const bool level = in_level();
     const auto press = [&](int code) {
         if (!level && code >= JK_UP && code <= JK_RIGHT && next_field(code, m_pos, &m_pos)) {
@@ -358,7 +388,7 @@ int EventHandler::IsPending() {
                 sticks_aim = false;
             }
         } else if (code >= TOGGLE) {
-            if (!down || !level) {
+            if (!down || (!level && code != LARGER_VIEW)) {
                 return;
             }
             switch (code) {
@@ -372,7 +402,12 @@ int EventHandler::IsPending() {
                     show_keys();
                     break;
                 case HELP: show_keys(); break;
-                case LARGER_VIEW: larger_view(); break;
+                case LARGER_VIEW:
+                    larger_view();
+                    if (!level) {
+                        push(EV_MOUSE_MOVE, 0);  // the menu shows a change after an event only
+                    }
+                    break;
                 case QUICK_SAVE: quick_save(); break;
                 default: quick_load(); break;
             }
@@ -408,6 +443,8 @@ int EventHandler::IsPending() {
         memset(aim_held, 0, sizeof(aim_held));
         pad_was = 0;
         if (level) {
+            // For the record of a run by script: which level it was in.
+            fprintf(stderr, "In %s\n", current_level->name());
             static bool told;
             if (!told) {
                 told       = true;
