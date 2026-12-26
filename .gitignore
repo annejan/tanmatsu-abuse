@@ -1,0 +1,8 @@
+scout-src/
+dl/
+gamedata/
+build*/
+managed_components/
+sdkconfig
+sdkconfig.old
+out/

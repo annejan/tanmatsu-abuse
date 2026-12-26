@@ -1,0 +1,43 @@
+// SPDX-FileCopyrightText: 2026 Anne Jan Brouwer
+// SPDX-License-Identifier: MIT
+//
+// Included before every file of the engine. Its messages go to the port's
+// log, its exit() to the port, and its writes to the save folder.
+// The system's headers come first, so that these names change the engine only.
+
+#pragma once
+
+#ifdef __cplusplus
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctype.h>
+#include <fcntl.h>
+#include <new>
+#include <math.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <time.h>
+#include <unistd.h>
+
+extern "C" {
+int   ab_printf(const char* format, ...) __attribute__((format(printf, 1, 2)));
+int   ab_fprintf(FILE* f, const char* format, ...) __attribute__((format(printf, 2, 3)));
+FILE* ab_fopen(const char* path, const char* mode);
+int   ab_open(const char* path, int flags, int mode = 0);
+void  ab_exit(int status) __attribute__((noreturn));
+int   abuse_main(int argc, char* argv[]);  // the main() of game.cpp
+}
+
+#define printf  ab_printf
+#define fprintf ab_fprintf
+#define fopen   ab_fopen
+#define exit    ab_exit
+#endif

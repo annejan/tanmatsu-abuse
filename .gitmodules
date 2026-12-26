@@ -1,0 +1,9 @@
+[submodule "components/abuse/abuse"]
+	path = components/abuse/abuse
+	url = https://github.com/Xenoveritas/abuse
+[submodule "components/opl/ymfm"]
+	path = components/opl/ymfm
+	url = https://github.com/aaronsgiles/ymfm
+[submodule "port-kit"]
+	path = port-kit
+	url = https://github.com/annejan/tanmatsu-port-kit
