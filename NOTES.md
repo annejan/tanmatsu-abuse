@@ -89,7 +89,7 @@ minutes for 283 files). Folder to claim: `/sd/abuse`. The app is 17 pages of App
    `args.txt` and `script.txt` in `/sd/abuse`, delete `/sd/abuse/test-record.txt`,
    start the app, wait 85 s; it goes back to the launcher by itself. Fetch
    `test-record.txt`, `log.txt` and `shot*.raw` (`port-kit/tools/shot2png.py`).
-2. Install the release build, the same with `4-...` (65 s; ends by the quit).
+2. Install the release build, the same with `4-...` (70 s; ends by the quit).
 3. Delete `args.txt` and `script.txt`. **An app with `script.txt` on the card
    plays that at every start.**
 4. A person: two minutes of play, by ear and by hand.
@@ -174,17 +174,42 @@ package.
   up. Three runs in a row on a PC, with the saved game of the run before, all
   went to level 0.
 
-What the next slot must check, about 5 minutes: the release build with script 4
-(70 s), and the debug build with script 2 (80 s): the line "files in memory",
-`busy at most` in the windows without a picture written, `files: card` at 0
-in play, PSRAM least above 10 MB. Data: `/sd/abuse` has it.
+## Second badge slot, 2026-12-26: 0.1.0, 1adf13d
+
+No crash; every run ended at the launcher. Files: `out/v010-release`,
+`out/v010-level18` (both the release build), `out/v010-debug`, sheet
+`out/badge-sheet-0.1.0.png` (not in git).
+
+- Release build, script 4: a new game in level 0, then play, F2, F3, the menu.
+- Stalls: release build, script 2, level 18, after the files were in memory. The
+  longest `busy` in the windows without a picture written was 20 to 22 ms, and
+  89 ms in the two where the level loaded again. It was 967 and 155 ms before.
+  The card was opened 0 times in most windows, twice at a load. F2 took up to
+  352 ms and F3 up to 171 ms; both use the card.
+- Work a frame in level 18, as in the first slot: 13 to 15 ms of 66.7.
+- Reading 223 files, 11.6 MB, takes 13 to 14.5 s beside the game, 0.8 to 0.9
+  MB/s. Until then the engine still opens files on the card: 2.0 s at most in
+  the release run, with the title and the level load in it.
+- Lowest free: PSRAM 15.2 MB (level 18), internal 64,659 bytes.
+- Sound: 398 to 483 ms/s of core 1 in level 18, worst block 9.5 of 11.6 ms, in
+  the title while the files were read.
+- One start took 14.4 s to the end of `abuse.lsp`, the two after it 9.7 and 9.8 s.
+  Why is not known; it was the first after an install.
+- The debug run says nothing about level 18: Enter in the menu loaded the saved
+  game that script 4 had left. Delete `saves/save*.spe` before every script.
+- Script 4 pressed F4 before the menu was there on that slow start, so only the
+  second press counted and `settings.txt` had 320x200. It was deleted. The
+  script now presses 5 s later. That version ran on a PC only.
+
+On the card now: the release build 0.1.0 and the data; no script, no saved
+game, no settings, so the first start is in 400x240.
 
 ## Builds
 
 | Date | What | Size |
 |---|---|---|
 | 2026-12-26 | first builds, debug and release, c8898c5; the ones of the first slot | 1,083,648 and 916,496 bytes |
-| 2026-12-26 | 0.1.0 candidate, files in memory, not run on a badge | about the same |
+| 2026-12-26 | 0.1.0, 1adf13d, debug and release, second slot | 1,085,792 and 918,640 bytes |
 
 ## Lessons for the skill
 
@@ -241,3 +266,8 @@ in play, PSRAM least above 10 MB. Data: `/sd/abuse` has it.
 - The OPL3 with effects took 390 to 490 ms/s of a core on the badge, where the
   count of PC instructions gave at most 380. Source: "First badge slot". Badge:
   yes. Belongs: choosing.md.
+- Many small files on the card: read them whole into PSRAM with a background
+  task after the start, and answer `open()` from there. Longest frame in play
+  967 to 22 ms (89 ms at a level load), 12 MB of PSRAM, no change to the engine
+  but the names of four calls. Source: `ab_files.cpp`, "Second badge slot".
+  Badge: yes. Belongs: storage-memory.md.
