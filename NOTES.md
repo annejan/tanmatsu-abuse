@@ -74,16 +74,15 @@ late, again, next to a mouse). XInput does nothing, as expected.
 
 ## Not tested
 
-Anything on the badge. A real mouse, pad or USB keyboard. A whole level played
-to its end by a person. The balance of music and effects by ear.
-`tools/upload_tree.py` ran against a stand-in for badgelink only.
+Play by a person on the badge: a real mouse, pad or USB keyboard, a whole level to
+its end, the balance of music and effects by ear. The release build in a level.
 
 ## The badge slot
 
 About ten minutes, with the data on the card before it starts (16 MB in 366
 files, or 23 MB in 545 with everything of 0.8: a card reader or the USB disk app; `tools/upload_tree.py
-<data> /sd/abuse` over badgelink takes 4 to 6 minutes by the usual 60 to
-78 KB/s). Folder to claim: `/sd/abuse`. The app is 17 pages of AppFS (debug),
+<data> /sd/abuse` over badgelink took 7
+minutes for 283 files). Folder to claim: `/sd/abuse`. The app is 17 pages of AppFS (debug),
 14 (release).
 
 1. Install the debug build. For each of `tools/badge/1-...` to `3-...`: put its
@@ -108,6 +107,53 @@ What to look for:
 | Stack | `ab-game ... left` | over 80 KB |
 | Pictures | shots | as `out` of the PC with the same script |
 | Crash record | `log.txt` of the next start | none |
+
+## First badge slot, 2026-12-26
+
+Debug build c8898c5: runs 1 to 4. Release build: one start. No crash, no
+restart; every run ended at the launcher. Files: `out/run1` to `out/run4`,
+`out/release`, sheet `out/badge-sheet.png` (not in git).
+
+Work a frame = (1000 - `spare`) / frames a second, in windows of 5 s in a level
+without a picture being written. It includes the conversion for the panel.
+
+| Run | Frames a second | Work a frame, of 66.7 ms | Conversion | PC estimate, mean |
+|---|---|---|---|---|
+| 1, level 2, 320x200 | 15 | 9 to 11 ms | 1.8 ms | 11 ms |
+| 2, level 18, 400x240 | 15 to 23 | 13 to 17 ms | 2.9 ms | 16 ms |
+| 3, level 12, 800x480 | 8 to 22, no reserve | 43 to 53 ms; 114 and 118 ms in two windows at 8 a second | 12.7 ms | 73 ms |
+
+More than 15 a second: the engine shows extra pictures in fades and menus.
+
+- Start: 10 s to the title with an empty `saves`, about 8 s after that.
+- Lowest free: internal 64,651 bytes (release 139,487), PSRAM 25.9 MB at 800x480,
+  26.5 MB at 400x240. Internal memory did not go down during a level. Stack:
+  93,424 bytes left. Lisp: 2,040 of 262,144 bytes at most in run 2.
+- Sound: 390 to 490 ms/s of core 1 at the two small sizes, worst block 9.3 of
+  11.6 ms; up to 678 ms/s and 13.6 ms at 800x480 (14.9 ms in its menu). The
+  estimate, 380, was too low. The microphone: silence -50 to -57 dB, game
+  -32 to -35 dB.
+- Hitches: card reads of 100 to 700 ms on a level load and on the first sight of
+  an enemy (run 2), most of it opening files (`dir_find`). The pictures of the
+  test itself take 380 to 800 ms.
+- 800x480 is too heavy. 400x240 fits as a default.
+- `char`: the engine is compiled with `-fsigned-char` in the badge build
+  (`compile_commands.json`). `host/` now has `-funsigned-char` for the rest, as
+  on RISC-V; pictures of levels 2 and 18 are the same as before. Level 12 is not
+  the same in two runs of one build. With an unsigned engine
+  (`-DUNSIGNED_ENGINE=ON`) levels 2 and 18 differ: the option is needed.
+- A Stadia pad was plugged in and recognised; nobody touched it.
+
+Not tested: the release build inside a level. The debug run 4 had left a saved
+game, the menu then has one entry more, and script 4 went to the load window
+instead of a new game. That window showed the saved game with its picture;
+nothing was loaded. Delete `/sd/abuse/saves/save*.spe` before script 4. The
+window's clock was one hour behind local time (UTC).
+
+On the card now: the release build and the data (283 files, with sound and
+music; without `netlevel`, `levels/mac` and the add-ons pong, bong and example),
+no script, no saved game. Not on the card: the fRaBs add-ons of the full
+package.
 
 ## Builds
 
@@ -160,3 +206,13 @@ What to look for:
 - Many equal effects in one tick (18 at once in Abuse's level 12) clip any mixer: start one
   voice, as loud as the loudest. Source: `ab_sound.cpp`, `sound_effect::play`.
   Badge: no. Belongs: audio.md.
+- A scripted menu walk must start from the same saved files each time: a saved
+  game adds a menu entry and moves every step after it. Clean the saves between
+  runs. Source: "First badge slot" above, `out/release`. Badge: yes. Belongs:
+  playtest.md.
+- Many small files upload at 17 to 20 KB/s over badgelink, not 60 to 78, and one
+  lost answer to a stat stopped the tool: ask again on a timeout. Source:
+  `tools/upload_tree.py`, 283 files. Badge: yes. Belongs: badgelink.
+- The OPL3 with effects took 390 to 490 ms/s of a core on the badge, where the
+  count of PC instructions gave at most 380. Source: "First badge slot". Badge:
+  yes. Belongs: choosing.md.

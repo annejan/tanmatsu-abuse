@@ -12,9 +12,16 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 option(SANITIZE "Address and undefined behaviour sanitizers" OFF)
+# As on the badge: char is unsigned on RISC-V. The engine's files get
+# -fsigned-char after this, there and here (sources.cmake).
+add_compile_options(-funsigned-char)
+option(UNSIGNED_ENGINE "The engine with an unsigned char too: to see what depends on it" OFF)
 option(M32 "A 32 bit program, for the heap" OFF)
 
 include(${CMAKE_CURRENT_LIST_DIR}/../components/abuse/sources.cmake)
+if(UNSIGNED_ENGINE)
+    list(REMOVE_ITEM AB_ENGINE_OPTIONS -fsigned-char)
+endif()
 ab_make_changed_sources(${CMAKE_BINARY_DIR}/changed)
 
 find_package(Threads REQUIRED)

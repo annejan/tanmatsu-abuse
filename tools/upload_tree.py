@@ -21,6 +21,18 @@ start, sent, bad, done = time.time(), 0, 0, 0
 out = sys.stdout
 
 
+def size_there(path):
+    # An answer can get lost: ask again before it counts as a failure.
+    for _ in range(4):
+        try:
+            return link.fs_stat(path).size
+        except TimeoutError:
+            time.sleep(1)
+        except Exception:
+            return -1
+    return -1
+
+
 def names_in(folder):
     try:
         return {e.name.upper() for e in link.fs_list(folder)}
@@ -38,7 +50,7 @@ for path, folders, files in os.walk(src, followlinks=True):
         source, there = os.path.join(path, name), f"{target}/{name}"
         size = os.path.getsize(source)
         done += 1
-        if name.upper() in have and link.fs_stat(there).size == size:
+        if name.upper() in have and size_there(there) == size:
             continue
         for attempt in range(3):
             sys.stdout = open(os.devnull, "w")
@@ -51,7 +63,7 @@ for path, folders, files in os.walk(src, followlinks=True):
                 continue
             finally:
                 sys.stdout = out
-            if link.fs_stat(there).size == size:
+            if size_there(there) == size:
                 sent += size
                 break
             print(f"{there}: wrong size on the badge", flush=True)

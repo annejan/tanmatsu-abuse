@@ -2,7 +2,7 @@
 
 Verdict: **go**. The game asks for about a quarter of the time that a frame has,
 2 to 3 MB of heap and 0.9 MB of flash. "Measured" below is on a PC, on
-2026-12-26; nothing here ran on a badge. Estimates are marked.
+2026-12-26, written before the first badge run. Estimates are marked.
 
 ## The deciding numbers
 
@@ -28,6 +28,10 @@ are those that load something.
 
 The game runs its logic and its picture at a fixed 15 a second. That is the
 original speed, and there is nothing to win from a faster machine.
+
+Measured on the badge later, on 2026-12-26: 9 to 11 ms a frame at 320x200, 13 to
+17 ms at 400x240, 43 to 53 ms with drops to 8 frames a second at 800x480 (`NOTES.md`, "First
+badge slot").
 
 ## Which source
 
