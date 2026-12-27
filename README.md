@@ -5,7 +5,7 @@ Crack dot Com (1996), on the [Tanmatsu](https://tanmatsu.cloud) badge
 (ESP32-P4, 800x480, no GPU).
 
 **Status:** runs on the badge at the game's own 15 frames a second, with sound.
-Scripts tested it there; nobody has played it by hand yet. `NOTES.md` has what
+It was played by hand there with a USB game controller. `NOTES.md` has what
 was tested and measured.
 
 You need the files of the game. The app and this repository contain none.
