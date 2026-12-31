@@ -44,6 +44,7 @@ distributed with Abuse, unchanged. The rest was released into the public domain
 | F2 | save |
 | F3 | load what F2 saved |
 | F4 | the view: 400x240, or 320x200 as in 1996, from the next start |
+| P | pause; Space or Enter goes on |
 | Esc | menu; back |
 | Volume keys | volume: the game keeps it. Until then it plays at the launcher's volume |
 | Power button | leave the game |
@@ -66,7 +67,7 @@ weapons. The arrows then walk too.
 | B | down, use; back in a menu |
 | Y or right shoulder, left shoulder | next, previous weapon |
 | Start | menu |
-| Back | pause |
+| Back | pause; the right trigger goes on |
 
 The gamepad must be a standard USB HID gamepad, such as a Stadia Controller or a
 DualShock 4. Xbox controllers, and others in XInput mode, are not. If a gamepad
