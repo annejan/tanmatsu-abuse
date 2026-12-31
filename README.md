@@ -98,7 +98,8 @@ and which lines the build changes in a copy.
 `host/` builds the same engine and port for a PC without a window: input comes
 from a script, pictures and sound go to files. `host/test_pad.sh` tests gamepads
 with raw USB reports through the badge's own USB code, and `host/test_taps.sh`
-quick presses in the menu and the volume in the settings.
+quick presses in the menu and the volume in the settings. `abhost_stall` tests
+presses from a time in which the game did not look.
 
 ## Licence
 

@@ -10,8 +10,9 @@
 - Quick presses are no longer lost in the menus: two fast taps of a gamepad's
   button counted as one, and an arrow key with Enter right behind it pressed
   the button before the one you wanted.
-- A gamepad's button that you pressed in the fade before the title's text no
-  longer ends that text.
+- A key or a button that you pressed while the game was still loading, or in the
+  fade before the title's text, no longer ends that text. What you still hold
+  down counts.
 - When the game stands still for 30 seconds, the badge goes back to the
   launcher. The released 0.1.0 stayed as it was.
 - After a crash or a standstill there is a report in `abuse/crash.txt` on the

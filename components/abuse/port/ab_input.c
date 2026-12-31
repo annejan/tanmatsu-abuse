@@ -131,10 +131,20 @@ static void push(abp_event_type_t type, uint32_t code, int dx, int dy) {
 static bool poll_mouse(void) {
     static const uint8_t number[3] = {1, 3, 2};  // left, right, middle
     static uint8_t       was;                    // as the game knows them
+    static uint8_t       down;                   // as they are
     usb_mouse_step_t     step;
     if (!usb_mouse_poll(&step)) {
+        // The press was too old, but the button is still down: that counts, as
+        // with the gamepad. A shot must not need a second press after a stall.
+        for (int b = 0; b < 3; b++) {
+            if (down & ~was & (1 << b)) {
+                push(ABP_BUTTON_DOWN, number[b], 0, 0);
+            }
+        }
+        was |= down;
         return false;
     }
+    down = step.buttons;
     if (step.dx != 0 || step.dy != 0) {
         push(ABP_MOVE, 0, step.dx, step.dy);
     }
@@ -161,13 +171,36 @@ static bool poll_mouse(void) {
     return true;
 }
 
-static void handle_scancode(uint32_t code) {
-    const bool pressed = (code & BSP_INPUT_SCANCODE_RELEASE_MODIFIER) == 0;
-    code &= ~(uint32_t)BSP_INPUT_SCANCODE_RELEASE_MODIFIER;
+typedef struct {
+    uint32_t code;  // the BSP's scancode
+    uint32_t ms;    // when
+} waiting_key_t;
+
+// Keys that went down too long ago for the page on the screen. One that came up
+// again too is forgotten; one that is still down counts (late_keys()).
+static bool late[256];
+
+static void handle_scancode(waiting_key_t event) {
+    const bool     pressed = (event.code & BSP_INPUT_SCANCODE_RELEASE_MODIFIER) == 0;
+    const uint32_t code    = event.code & ~(uint32_t)BSP_INPUT_SCANCODE_RELEASE_MODIFIER;
     for (size_t i = 0; i < sizeof(key_map) / sizeof(key_map[0]); i++) {
         if (key_map[i].pc == code) {
-            push(pressed ? ABP_KEY_DOWN : ABP_KEY_UP, key_map[i].key, 0, 0);
+            const uint8_t key = key_map[i].key;
+            late[key]         = pressed && ab_input_old(event.ms);
+            if (!late[key]) {
+                push(pressed ? ABP_KEY_DOWN : ABP_KEY_UP, key, 0, 0);
+            }
             return;
+        }
+    }
+}
+
+// After the last event that waited.
+static void late_keys(void) {
+    for (int key = 0; key < 256; key++) {
+        if (late[key]) {
+            late[key] = false;
+            push(ABP_KEY_DOWN, (uint32_t)key, 0, 0);
         }
     }
 }
@@ -271,7 +304,8 @@ static void drain_task(void* arg) {
                     tpk_audio_set_volume(tpk_audio_launcher_volume());
                 }
             } else if (event.type == INPUT_EVENT_TYPE_SCANCODE) {
-                xQueueSend(game_queue, &event, 0);
+                const waiting_key_t key = {event.args_scancode.scancode, abp_ticks_ms()};
+                xQueueSend(game_queue, &key, 0);
             } else if (event.type == INPUT_EVENT_TYPE_NAVIGATION && event.args_navigation.state) {
                 const int step = event.args_navigation.key == BSP_INPUT_NAVIGATION_KEY_VOLUME_UP     ? 5
                                  : event.args_navigation.key == BSP_INPUT_NAVIGATION_KEY_VOLUME_DOWN ? -5
@@ -289,7 +323,7 @@ void ab_input_start(void) {
     if (bsp_input_get_queue(&bsp_queue) != ESP_OK || bsp_queue == NULL) {
         return;
     }
-    game_queue = xQueueCreate(128, sizeof(bsp_input_event_t));
+    game_queue = xQueueCreate(128, sizeof(waiting_key_t));
     if (game_queue == NULL ||
         xTaskCreatePinnedToCore(drain_task, "ab-input", 4096, NULL, 6, &drain_handle, 1) != pdPASS) {
         ESP_LOGE("ab-input", "Could not start the input task");
@@ -305,9 +339,13 @@ void ab_input_stop(void) {
 
 bool ab_input_poll(abp_event_t* ev) {
     if (queue_count == 0) {
-        bsp_input_event_t event;
-        while (game_queue != NULL && queue_count < QUEUE_SIZE - 16 && xQueueReceive(game_queue, &event, 0) == pdTRUE) {
-            handle_scancode(event.args_scancode.scancode);
+        waiting_key_t key;
+        while (game_queue != NULL && queue_count < QUEUE_SIZE - 16) {
+            if (xQueueReceive(game_queue, &key, 0) != pdTRUE) {
+                late_keys();
+                break;
+            }
+            handle_scancode(key);
         }
         while (queue_count < QUEUE_SIZE - 16 && poll_mouse()) {
         }

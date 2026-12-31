@@ -74,4 +74,10 @@ if(EXISTS ${HID}/src/hid_layout.c AND NOT M32)
     target_compile_definitions(abhost_usb PRIVATE ABHOST_USB BADGE_HID_NO_NAVIGATION)
     # hid-host's test folder has an esp_log.h too: ours goes first.
     target_link_libraries(abhost_usb PRIVATE Threads::Threads m)
+    # The input code alone, after a time in which the game did not look.
+    add_executable(abhost_stall test_stall.c ${USB_SRCS} ${AB_BASE}/port/ab_pad.c)
+    foreach(property INCLUDE_DIRECTORIES COMPILE_DEFINITIONS)
+        set_property(TARGET abhost_stall PROPERTY ${property} $<TARGET_PROPERTY:abhost_usb,${property}>)
+    endforeach()
+    target_link_libraries(abhost_stall PRIVATE Threads::Threads m)
 endif()

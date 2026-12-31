@@ -246,6 +246,11 @@ launcher's volume decides, without a floor or a boost.
 - An arrow key in a menu is a move of the pointer, and the engine's menus skip a
   move with another event behind it. Down and Enter in one look started a new
   game. `IsPending()` now says "nothing" once after an arrow.
+- The badge's keys and the mouse go by the same rule as the gamepad: over and too
+  old is forgotten, still down counts. Without that a mouse button that went down
+  in a stall of more than a second did not shoot until it was pressed again, and
+  a key from the start's 10 s ended the title. `abhost_stall` (`host/test_stall.c`)
+  tests both.
 - `host/test_taps.sh`: 18 checks. The input code of 0.1.0 in the same simulator
   fails the four of quick presses.
 
