@@ -1,8 +1,22 @@
 # Waits that are longer than the 30 s of the stall detector: the game paused for
 # 45 s, then the main menu and the demos that it starts by itself for 45 s.
+# Eight times down is the last button of the menu, five times up from it "Start
+# New Game": with a saved game on the card the first button would load that one.
 15000 key 41
+20400 key 81
+20550 key 81
+20700 key 81
+20850 key 81
+21000 key 81
+21150 key 81
+21300 key 81
+21450 key 81
+21600 key 82
+21750 key 82
+21900 key 82
+22050 key 82
+22200 key 82
 22500 key 40
-23000 key 40
 28000 shot
 29000 key 19
 50000 shot

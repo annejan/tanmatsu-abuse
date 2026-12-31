@@ -1,6 +1,20 @@
+# Eight times down is the last button of the menu, five times up from it "Start
+# New Game": with a saved game on the card the first button would load that one.
 15000 key 41
-18000 key 40
-18500 key 40
+17600 key 81
+17700 key 81
+17800 key 81
+17900 key 81
+18000 key 81
+18100 key 81
+18200 key 81
+18300 key 81
+18400 key 82
+18500 key 82
+18600 key 82
+18700 key 82
+18800 key 82
+19000 key 40
 20000 down 26
 20000 down 4
 20000 down 44
