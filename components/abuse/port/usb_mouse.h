@@ -7,6 +7,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "badge_hid_host.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -18,12 +20,19 @@ void usb_mouse_start(void);
 // Before a restart: no more writing to usb.txt.
 void usb_mouse_stop_report(void);
 
-// What the mouse did since the last call. `buttons` has bit 0 for the left
-// button, bit 1 for the right and bit 2 for the middle. `changed` has the
-// same bits for the buttons that went down or up since the last call: a
-// button that is in `changed` and the same as before did both. False when
-// there is no mouse, or nothing changed.
-bool usb_mouse_poll(int* dx, int* dy, int* wheel, uint8_t* buttons, uint8_t* changed);
+// What the mouse did in one step. Bit 0 is the left button, bit 1 the right and
+// bit 2 the middle.
+typedef struct {
+    int      dx, dy, wheel;
+    uint32_t ms;       // when
+    uint8_t  buttons;  // down at the end of it
+    uint8_t  pressed;  // went down in it: a short click is only here
+} usb_mouse_step_t;
+
+// On the input task, with what badge_hid_look() gave.
+void usb_mouse_sample(const badge_hid_state_t* state);
+// On the game's task: the next step that waits. False: there is none.
+bool usb_mouse_poll(usb_mouse_step_t* step);
 
 #ifdef __cplusplus
 }

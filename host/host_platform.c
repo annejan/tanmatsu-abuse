@@ -48,6 +48,19 @@ static volatile bool    sound_on;
 static pthread_t        sound_thread;
 static pthread_mutex_t  lock = PTHREAD_MUTEX_INITIALIZER;
 
+// The badge ends a game that makes no progress for 30 seconds
+// (tpk_crashlog_progress() in ab_tanmatsu.c). The same places here, and the
+// longest time between two of them.
+static uint64_t progress_last, progress_worst;
+static uint64_t real_us(void);
+static void     progress(void) {
+    const uint64_t now = real_us();
+    if (now - progress_last > progress_worst) {
+        progress_worst = now - progress_last;
+    }
+    progress_last = now;
+}
+
 static FILE* counts;
 static int   counter = -1;
 
@@ -117,6 +130,7 @@ extern unsigned heap_blocks;
 #endif
 
 static void __attribute__((noreturn)) finish(void) {
+    ab_volume_save(true);
     size_t unused = 0;
     while (unused < STACK && stack[unused] == 0xa5) {
         unused++;
@@ -136,6 +150,7 @@ static void __attribute__((noreturn)) finish(void) {
     printf("host: %d pictures in %u ms; mixer %.2f ms a second of sound; heap %zu; real time %.1f s\n", frames,
            abp_ticks_ms(), mixed ? s.mix_us / 1000.0 / ((double)mixed / ABP_AUDIO_RATE) : 0.0, mallinfo2().uordblks,
            (double)real_us() / 1e6);
+    printf("host: at most %.2f s without a sign of progress\n", (double)progress_worst / 1e6);
     fflush(NULL);
     _exit(0);
 }
@@ -146,6 +161,7 @@ uint16_t* abp_picture(void) {
 
 void abp_present(const uint16_t* p, int w, int h, float aspect) {
     (void)aspect;
+    progress();
     frames++;
     if (ab_script_take_shot()) {
         char name[512];
@@ -188,9 +204,11 @@ void abp_delay_ms(uint32_t ms) {
     } else {
         usleep(ms * 1000);
     }
+    progress();
 }
 
 bool abp_poll(abp_event_t* ev) {
+    progress();
     const uint32_t now = abp_ticks_ms();
     if (now >= run_ms || ab_script_ended()) {
         finish();
@@ -245,6 +263,7 @@ bool abp_background(void (*work)(void)) {
 bool abp_audio_start(abp_audio_fill_t fill) {
     char name[512];
     snprintf(name, sizeof(name), "%ssound-44100-s16-stereo.raw", out_dir);
+    printf("host: volume %d\n", ab_volume());  // -1: the launcher's
     sound    = fopen(name, "wb");
     fill_fn  = fill;
     sound_on = true;
@@ -252,6 +271,12 @@ bool abp_audio_start(abp_audio_fill_t fill) {
         pthread_create(&sound_thread, NULL, sound_main, NULL);
     }
     return true;
+}
+
+// The launcher's volume is 70 here.
+void abp_volume_step(int percent) {
+    const int volume = (ab_volume() < 0 ? 70 : ab_volume()) + percent;
+    ab_volume_set(volume < 0 ? 0 : volume > 100 ? 100 : volume);
 }
 
 void abp_audio_stop(void) {
@@ -269,11 +294,17 @@ void abp_audio_unlock(void) {
     pthread_mutex_unlock(&lock);
 }
 
+void abp_hang(void) {
+    printf("host: hang on purpose\n");
+    finish();
+}
+
 void abp_log(bool error, const char* line) {
     printf("%s: %u: %s\n", error ? "stderr" : "engine", abp_ticks_ms(), line);
 }
 
 const char* abp_data_dir(void) {
+    progress();
     return data_dir;
 }
 

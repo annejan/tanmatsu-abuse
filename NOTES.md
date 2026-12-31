@@ -204,6 +204,78 @@ No crash; every run ended at the launcher. Files: `out/v010-release`,
 On the card now: the release build 0.1.0 and the data; no script, no saved
 game, no settings, so the first start is in 400x240.
 
+## 0.1.1: port kit 0.4.0
+
+### The volume at the start
+
+`START_VOLUME` (100) is gone. `app_main()` makes the first call of
+`tpk_audio_launcher_volume()`; the game's task may not, its stack is in PSRAM.
+`saves/settings.txt` gets a line `volume=` only after a volume key in the game,
+one second later or at the quit. The file of 0.1.0 never had a volume, so there
+is no old default to take out. With no volume of its own the game follows the
+headphone plug.
+
+How loud the game's own mix is, on the PC, with `make_script.py`, 52 s of each of
+the levels 0, 1, 2, 5, 8, 12, 15 and 18 (RMS of each second):
+
+| | Median | Softest tenth | Loudest tenth | Peak |
+|---|---|---|---|---|
+| Music and effects | -15.9 dBFS | -17.8 | -12.4 | 0.0 |
+| Music alone (levels 0, 5) | -16 and -20 dBFS | -24.1 | -15.7 | -2.0 |
+
+The peaks reach the full scale, so the mix cannot be made louder without
+distortion. One percent of volume is about 0.9 dB: at 70 it comes out about
+27 dB below what 0.1.0 played at. In the first badge slot a microphone heard the
+game at 100 at -32 to -35 dB, and silence at -50 to -57 dB. 27 dB less is -59 to
+-62 dB, under that silence. So by these numbers the game at 70 is soft: to be
+heard near the badge in a quiet room, not across it. That is a calculation; it
+was not measured at 70. The mix is as loud as that of other ports at the same
+volume (Duke Nukem II -15.9 to -20.5, Hocus Pocus -16 to -21 dBFS). The
+launcher's volume decides, without a floor or a boost.
+
+### Quick presses
+
+- The input task is now the only reader of the kit's USB state, with
+  `badge_hid_look()`, for the gamepad and the mouse. The task that writes
+  `usb.txt` read the state too, each half second: that throws away what waits.
+  The test found it.
+- `ab_pad.c` keeps each change of the gamepad, 64 of them. A menu takes one at a
+  look; play takes all at once, so it does not lag. What is older than a second
+  is forgotten; on a page without a button (title, end) 250 ms, and everything
+  when play begins or ends.
+- An arrow key in a menu is a move of the pointer, and the engine's menus skip a
+  move with another event behind it. Down and Enter in one look started a new
+  game. `IsPending()` now says "nothing" once after an arrow.
+- `host/test_taps.sh`: 18 checks. The input code of 0.1.0 in the same simulator
+  fails the four of quick presses.
+
+### The stall detector
+
+It works in the release now (`CONFIG_FREERTOS_USE_TRACE_FACILITY`). Every wait of
+the engine is `abp_delay_ms()` or a poll, and both report progress, as does each
+file it opens: in menus, films, the pause and loading. The longest time without
+a sign on the PC is 0.4 s (0.2 s in the 22 levels with the sanitizers). On the
+badge the start works for up to 12 s without a wait, and opens some 190 files in
+it.
+
+`hang` in a script stops the game on purpose (`tools/badge/8-hang`).
+
+### Tested on the PC
+
+`host/test_taps.sh` three times, and once with the sanitizers;
+`host/test_pad.sh`, nine cases; all 22 levels for 60 s with the sanitizers, new
+seeds: no address error, nothing in the port's files. A walk through the menus
+with the keys alone and with a gamepad alone (difficulty, volume window, quit
+question, new game, back to the menu, back to the game): the same pictures in
+21 of 23 shots. The two others are of the level after "Return to Game", where a
+gamepad's A, still down from the menu, is a jump.
+
+### For the badge
+
+`tools/badge/5-...` to `8-...`, with the release build, on a card with a
+`settings.txt` of 0.1.0. Not run yet. Not tested at all: a real gamepad and
+mouse with 0.1.1, headphones, the launcher at 0.
+
 ## Builds
 
 | Date | What | Size |
@@ -212,6 +284,16 @@ game, no settings, so the first start is in 400x240.
 | 2026-12-26 | 0.1.0, 1adf13d, debug and release, second slot | 1,085,792 and 918,640 bytes |
 
 ## Lessons for the skill
+
+- `badge_hid_look()` has to be the only reader of the USB state in an app. A
+  second task that calls `badge_hid_get_state()`, such as one that writes what is
+  in the port to a file, throws away the presses and clicks that wait. Give it a
+  copy from the task that looks. Source: `usb_mouse.c`, `host/test_taps.sh`.
+  Badge: no. Belongs: input.md.
+- A menu that skips mouse moves with another event behind them loses an arrow
+  key that is translated to a move, when Enter comes in the same look. Test
+  "down, Enter" in one moment, not only two equal taps. Source: `ab_event.cpp`,
+  `arrow_out`. Badge: no. Belongs: input.md.
 
 - The list of OPL3 functions for internal RAM in `components/opl/linker.lf` of
   tanmatsu-themehospital (and the same list in tanmatsu-OpenDUNE) names `opl_registers_base<4>`

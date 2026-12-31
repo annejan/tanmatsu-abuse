@@ -4,6 +4,7 @@
 // The start: folders, options, key names, and the small parts of the
 // platform that the engine asks for (time, a folder's files, a joystick).
 
+#include <atomic>
 #include <dirent.h>
 #include <string.h>
 
@@ -22,7 +23,10 @@
 
 void ab_sound_stats(uint32_t* us, uint32_t* worst);
 
-ab_settings_t ab_settings = {0, 1};
+ab_settings_t ab_settings = {0, 1, -1};
+
+static std::atomic<uint32_t> volume_changed;  // when, for ab_volume_save(); 0: not
+static std::atomic<bool>     loaded;          // else a save would lose what is in the file
 
 static const char* settings_path(void) {
     static char path[120];
@@ -34,6 +38,11 @@ void ab_settings_save(void) {
     FILE* f = fopen(settings_path(), "w");
     if (f != NULL) {
         fprintf(f, "aim_keys=%d\nlarger_view=%d\n", ab_settings.aim_keys, ab_settings.larger_view);
+        // No line for a volume that the player did not set here: the
+        // launcher's counts then, at each start again.
+        if (ab_settings.volume >= 0) {
+            fprintf(f, "volume=%d\n", ab_settings.volume);
+        }
         fclose(f);
     }
 }
@@ -42,11 +51,34 @@ static void settings_load(void) {
     FILE* f = fopen(settings_path(), "r");
     if (f != NULL) {
         char line[80];
+        int  volume;
         while (fgets(line, sizeof(line), f) != NULL) {
             sscanf(line, "aim_keys=%d", &ab_settings.aim_keys);
             sscanf(line, "larger_view=%d", &ab_settings.larger_view);
+            // A volume key can be faster than the start of the game.
+            if (sscanf(line, "volume=%d", &volume) == 1 && volume >= 0 && volume <= 100 && volume_changed == 0) {
+                ab_settings.volume = volume;
+            }
         }
         fclose(f);
+    }
+    loaded = true;
+}
+
+extern "C" int ab_volume(void) {
+    return ab_settings.volume;
+}
+
+extern "C" void ab_volume_set(int percent) {
+    ab_settings.volume = percent;
+    volume_changed     = abp_ticks_ms() | 1;
+}
+
+extern "C" void ab_volume_save(bool now) {
+    uint32_t at = volume_changed;
+    if (at != 0 && loaded && (now || (int32_t)(abp_ticks_ms() - at) > 1000) &&
+        volume_changed.compare_exchange_strong(at, 0)) {
+        ab_settings_save();
     }
 }
 

@@ -4,9 +4,11 @@
 Crack dot Com (1996), on the [Tanmatsu](https://tanmatsu.cloud) badge
 (ESP32-P4, 800x480, no GPU).
 
-**Status:** runs on the badge at the game's own 15 frames a second, with sound.
-It was played by hand there with a USB game controller. `NOTES.md` has what
-was tested and measured.
+**Status:** version 0.1.1. The game runs on the badge at its own 15 frames a
+second, with sound. Version 0.1.0 was played by hand there with a USB game
+controller. 0.1.1 changes the volume at the start and quick presses in the
+menus; it was tested on a PC, not run on the badge yet, and not played by hand.
+`NOTES.md` has what was tested and measured.
 
 You need the files of the game. The app and this repository contain none.
 
@@ -43,7 +45,7 @@ distributed with Abuse, unchanged. The rest was released into the public domain
 | F3 | load what F2 saved |
 | F4 | the view: 400x240, or 320x200 as in 1996, from the next start |
 | Esc | menu; back |
-| Volume keys | volume |
+| Volume keys | volume: the game keeps it. Until then it plays at the launcher's volume |
 | Power button | leave the game |
 
 The main menu shows the view and its key in the lower left corner.
@@ -74,7 +76,8 @@ does nothing, look in `/abuse/saves/usb.txt`: it says what the badge saw.
 
 F2 saves at once, anywhere in a level; F3 loads. The save consoles in the
 levels work as in the original, with their own list. F2 uses the last of its 15
-places. Saved games and settings are in `/abuse/saves`.
+places. Saved games and settings are in `/abuse/saves`. After a crash, or when
+the game stood still for 30 seconds, `/abuse/crash.txt` has a report.
 
 ## Build
 
@@ -93,7 +96,8 @@ and which lines the build changes in a copy.
 
 `host/` builds the same engine and port for a PC without a window: input comes
 from a script, pictures and sound go to files. `host/test_pad.sh` tests gamepads
-with raw USB reports through the badge's own USB code.
+with raw USB reports through the badge's own USB code, and `host/test_taps.sh`
+quick presses in the menu and the volume in the settings.
 
 ## Licence
 

@@ -1,0 +1,4 @@
+# The game stops for good in the menu: after 30 s the badge must be back at the
+# launcher, with the report in crash.txt.
+15000 key 41
+25000 hang

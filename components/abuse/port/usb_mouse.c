@@ -3,8 +3,8 @@
 // (Relicensed from GPL-3.0-or-later to MIT by its author for this port.)
 //
 // USB mouse support through badge_hid (from konsool-HID). badge_hid keeps a
-// running total of how far the mouse moved and which buttons are down;
-// ab_input.c asks for the changes. USB keyboards go straight into the BSP's
+// running total of how far the mouse moved and which buttons are down; the
+// input task (ab_input.c) makes steps of that, and the game takes them. USB keyboards go straight into the BSP's
 // input queue, like the built-in one.
 //
 // The release build has no log, so the task that starts the USB host stays
@@ -21,13 +21,20 @@
 #include "bsp/power.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "freertos/task.h"
 #include "ab_platform.h"
 #include "usb/usb_host.h"
 
 static char const TAG[] = "usb_mouse";
 
-static volatile bool started, stopping;
+static volatile bool stopping;
+static QueueHandle_t steps;
+
+// What the input task saw last, for usb.txt. A second reader of badge_hid's own
+// state would take presses away from badge_hid_look().
+static badge_hid_state_t latest;
+static portMUX_TYPE      latest_lock = portMUX_INITIALIZER_UNLOCKED;
 
 #define REPORT_LINES 60  // enough for a play session, and the file stays small
 
@@ -51,7 +58,9 @@ static void describe(char* line, size_t size) {
     usb_host_lib_info_t info = {0};
     badge_hid_state_t   s;
     usb_host_lib_info(&info);
-    badge_hid_get_state(&s);
+    taskENTER_CRITICAL(&latest_lock);
+    s = latest;
+    taskEXIT_CRITICAL(&latest_lock);
     const char* what = info.num_devices == 0 ? "nothing"
                        : s.gamepad_seen      ? "a gamepad that sends reports"
                        : !s.device_connected ? "no HID device seen (an Xbox pad in XInput mode is not one)"
@@ -85,7 +94,6 @@ static void usb_mouse_task(void* arg) {
         return;
     }
     ESP_LOGI(TAG, "USB HID host started");
-    started = true;
     report("the USB host started");
 
     static char last[200], now[200];
@@ -106,41 +114,55 @@ void usb_mouse_stop_report(void) {
 void usb_mouse_start(void) {
     // The HID host logs every report.
     esp_log_level_set("BADGE_HID_HOST", ESP_LOG_WARN);
+    steps = xQueueCreate(64, sizeof(usb_mouse_step_t));
     xTaskCreatePinnedToCore(usb_mouse_task, "ab-usb", 6144, NULL, 4, NULL, 1);
 }
 
-bool usb_mouse_poll(int* dx, int* dy, int* wheel, uint8_t* buttons, uint8_t* changed) {
-    static uint32_t sequence;
-    static int      x, y, scroll;
-    static bool     seen;
+void usb_mouse_sample(const badge_hid_state_t* state) {
+    static int     x, y, scroll;
+    static uint8_t buttons, pressed;
+    static bool    seen;
 
-    if (!started) {
-        return false;
+    if (state->sequence != latest.sequence) {
+        taskENTER_CRITICAL(&latest_lock);
+        latest = *state;
+        taskEXIT_CRITICAL(&latest_lock);
     }
-    badge_hid_state_t state;
-    badge_hid_get_state(&state);
-    if (!state.mouse_seen || state.sequence == sequence) {
-        return false;
+    if (steps == NULL || (!state->mouse_seen && !seen)) {
+        return;
     }
-    // Again, and now with the presses and releases, which this clears.
-    badge_hid_take_state(&state, true, false);
-    sequence = state.sequence;
-
     if (!seen) {
         // First report: start counting from here.
-        ESP_LOGI(TAG, "Mouse connected: %s %s", state.manufacturer, state.product);
-        x      = state.mouse_x;
-        y      = state.mouse_y;
-        scroll = state.mouse_scroll;
+        ESP_LOGI(TAG, "Mouse connected: %s %s", state->manufacturer, state->product);
+        x      = state->mouse_x;
+        y      = state->mouse_y;
+        scroll = state->mouse_scroll;
         seen   = true;
     }
-    *dx      = state.mouse_x - x;
-    *dy      = state.mouse_y - y;
-    *wheel   = state.mouse_scroll - scroll;
-    *buttons = state.mouse.buttons.val & 0x07;  // button1 left, button2 right, button3 middle
-    *changed = (state.mouse_pressed | state.mouse_released) & 0x07;
-    x        = state.mouse_x;
-    y        = state.mouse_y;
-    scroll   = state.mouse_scroll;
-    return true;
+    // button1 left, button2 right, button3 middle. A mouse that is pulled out holds none.
+    const uint8_t now = state->mouse_seen ? state->mouse.buttons.val & 0x07 : 0;
+    pressed |= state->mouse_pressed & 0x07;
+    const usb_mouse_step_t step = {
+        .dx      = state->mouse_x - x,
+        .dy      = state->mouse_y - y,
+        .wheel   = state->mouse_scroll - scroll,
+        .ms      = abp_ticks_ms(),
+        .buttons = now,
+        .pressed = pressed,
+    };
+    if (step.dx == 0 && step.dy == 0 && step.wheel == 0 && pressed == 0 && now == buttons) {
+        return;
+    }
+    // With a full queue the next sample tries again, with all that came since.
+    if (xQueueSend(steps, &step, 0) == pdTRUE) {
+        x       = state->mouse_x;
+        y       = state->mouse_y;
+        scroll  = state->mouse_scroll;
+        buttons = now;
+        pressed = 0;
+    }
+}
+
+bool usb_mouse_poll(usb_mouse_step_t* step) {
+    return steps != NULL && xQueueReceive(steps, step, 0) == pdTRUE;
 }

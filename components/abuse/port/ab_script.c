@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ab_pad.h"
+
 typedef struct {
     uint32_t ms;
     char     what[8];
@@ -16,7 +18,8 @@ typedef struct {
 static line_t*  lines;
 static size_t   count, next;
 static bool     shot, ended;
-static abp_pad_t pad;
+static abp_pad_t pad;       // as the last line left it
+static ab_pad_list_t taps;  // and each line on the way there
 static uint32_t release_key, release_at;
 
 bool ab_script_load(const char* path) {
@@ -83,14 +86,20 @@ bool ab_script_poll(uint32_t now_ms, abp_event_t* ev) {
             return true;
         } else if (strcmp(l->what, "pad") == 0) {
             pad.buttons = (uint32_t)l->a;
+            ab_pad_put(&taps, l->ms, pad.buttons, pad.lx, pad.ly);
         } else if (strcmp(l->what, "lstick") == 0) {
             pad.lx = (int16_t)l->a;
             pad.ly = (int16_t)l->b;
+            ab_pad_put(&taps, l->ms, pad.buttons, pad.lx, pad.ly);
         } else if (strcmp(l->what, "rstick") == 0) {
             pad.rx = (int16_t)l->a;
             pad.ry = (int16_t)l->b;
+        } else if (strcmp(l->what, "volume") == 0) {
+            abp_volume_step(l->a);
         } else if (strcmp(l->what, "shot") == 0) {
             shot = true;
+        } else if (strcmp(l->what, "hang") == 0) {
+            abp_hang();
         } else if (strcmp(l->what, "end") == 0) {
             ended = true;
         }
@@ -109,10 +118,12 @@ bool ab_script_ended(void) {
 }
 
 void ab_script_pad(abp_pad_t* out) {
-    out->buttons |= pad.buttons;
-    if (pad.lx != 0 || pad.ly != 0) {
-        out->lx = pad.lx;
-        out->ly = pad.ly;
+    abp_pad_t now = pad;
+    ab_pad_take(&taps, &now);
+    out->buttons |= now.buttons;
+    if (now.lx != 0 || now.ly != 0) {
+        out->lx = now.lx;
+        out->ly = now.ly;
     }
     if (pad.rx != 0 || pad.ry != 0) {
         out->rx = pad.rx;

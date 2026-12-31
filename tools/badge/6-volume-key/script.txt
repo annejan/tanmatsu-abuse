@@ -1,0 +1,4 @@
+# One press of the volume key down in the title, then quit: settings.txt then has the volume.
+15000 volume -5
+18000 quit
+26000 end

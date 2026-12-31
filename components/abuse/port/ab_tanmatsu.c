@@ -39,7 +39,6 @@ _Static_assert(TPK_AUDIO_SAMPLE_RATE == ABP_AUDIO_RATE, "set CONFIG_TPK_AUDIO_SA
 static const char TAG[] = "abuse";
 
 #define GAME_STACK       (128 * 1024)  // 36 to 42 KB on a PC
-#define START_VOLUME     100   // the scale is in decibels: 60 is hardly heard
 #define LEAVE_TIMEOUT_MS 3000  // how long the game gets to stop after the power button
 
 static ab_fatal_fn  show_error;
@@ -75,6 +74,7 @@ static void __attribute__((noreturn)) quit_to_launcher(void) {
         tpk_display_present_wait_ms(500);
     }
     ab_input_stop();
+    ab_volume_save(true);
     usb_mouse_stop_report();
     if (badge_hid_deinit() == ESP_OK) {
         bsp_power_set_usb_host_boost_enabled(false);
@@ -361,8 +361,24 @@ bool abp_background(void (*work)(void)) {
 }
 
 bool abp_audio_start(abp_audio_fill_t fill) {
-    tpk_audio_set_volume(START_VOLUME);
+    // app_main() made the first call of tpk_audio_launcher_volume(): this task
+    // has its stack in PSRAM and may not read the flash chip.
+    const bool own    = ab_volume() >= 0;
+    const int  volume = own ? ab_volume() : tpk_audio_launcher_volume();
+    tpk_audio_set_volume(volume);
+    ESP_LOGI(TAG, "Volume %d, %s", volume, own ? "set in the game" : "the launcher's");
+    tpk_heartbeat_note("volume %d, %s", volume, own ? "set in the game" : "the launcher's");
     return tpk_audio_start(fill) == ESP_OK;
+}
+
+void abp_volume_step(int percent) {
+    int volume = tpk_audio_get_volume() + percent;
+    volume     = volume < 0 ? 0 : volume > 100 ? 100 : volume;
+    tpk_audio_set_volume(volume);
+    ab_volume_set(volume);
+    if (scripted) {
+        tpk_heartbeat_note("volume %d, set in the game", volume);
+    }
 }
 
 void abp_audio_stop(void) {
@@ -375,6 +391,13 @@ void abp_audio_lock(void) {
 
 void abp_audio_unlock(void) {
     xSemaphoreGiveRecursive(audio_mutex);
+}
+
+void abp_hang(void) {
+    tpk_heartbeat_note("hang on purpose");
+    for (;;) {
+        vTaskDelay(portMAX_DELAY);
+    }
 }
 
 void abp_log(bool error, const char* line) {

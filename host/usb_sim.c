@@ -11,6 +11,7 @@
 //   <ms> pad <ABP_PAD_* bits>     a report with these buttons
 //   <ms> stick <x> <y>            the left stick, -127 to 127
 //   <ms> rstick <x> <y>           the right one
+//   <ms> mouse <buttons> <dx>     a report of the mouse; 1 is its left button
 
 #include "usb_sim.h"
 
@@ -176,9 +177,15 @@ esp_err_t bsp_power_set_usb_host_boost_enabled(bool enable) {
     return ESP_OK;
 }
 const char* esp_err_to_name(esp_err_t err) { return err == ESP_OK ? "ESP_OK" : "an error"; }
+int64_t esp_timer_get_time(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (int64_t)now.tv_sec * 1000000 + now.tv_nsec / 1000;
+}
 static int  volume = 100;
 void        tpk_audio_set_volume(int percent) { volume = percent; }
 int         tpk_audio_get_volume(void) { return volume; }
+int         tpk_audio_launcher_volume(void) { return 70; }
 void        ab_tanmatsu_leave(void) { printf("usb_sim: leave\n"); }
 
 // The USB host library and the HID class driver
@@ -291,7 +298,7 @@ esp_err_t hid_class_request_set_report(hid_host_device_handle_t h, uint8_t type,
 // The devices
 
 static uint32_t buttons;
-static int      stick_x, stick_y, stick_rx, stick_ry;
+static int      stick_x, stick_y, stick_rx, stick_ry, mouse_buttons, mouse_dx;
 
 static uint8_t hat(uint8_t centred) {
     static const uint8_t around[16] = {
@@ -356,6 +363,8 @@ static void make_report(interface_t* h) {
             break;
         case MOUSE:
             r[0]      = 1;
+            r[1]      = (uint8_t)mouse_buttons;
+            r[2]      = (uint8_t)mouse_dx;
             h->length = 5;
             break;
     }
@@ -392,13 +401,23 @@ static void* devices_main(void* arg) {
             } else if (strcmp(s->what, "rstick") == 0) {
                 stick_rx = s->a;
                 stick_ry = s->b;
+            } else if (strcmp(s->what, "mouse") == 0) {
+                mouse_buttons = s->a;
+                mouse_dx      = s->b;
             }
+            // A report for each line, also for several at one time.
+            for (size_t i = 0; installed && i < INTERFACES; i++) {
+                if ((interfaces[i].kind == MOUSE) == (strcmp(s->what, "mouse") == 0) && s->name[0] == '\0') {
+                    send(&interfaces[i]);
+                }
+            }
+            mouse_dx = 0;
             for (size_t i = 0; i < INTERFACES; i++) {
                 if (strcmp(interfaces[i].plugs, s->name) == 0) {
                     interfaces[i].in = strcmp(s->what, "plug") == 0;
                 }
             }
-            changed = true;
+            changed |= s->name[0] != '\0';
         }
         for (size_t i = 0; installed && i < INTERFACES; i++) {
             interface_t* h = &interfaces[i];
@@ -436,7 +455,8 @@ bool usb_sim_start(const char* path, uint32_t (*now_ms)(void)) {
         }
         if (strcmp(s.what, "plug") == 0 || strcmp(s.what, "unplug") == 0) {
             sscanf(line, "%*u %*s %11s", s.name);
-        } else if (strcmp(s.what, "pad") == 0 || strcmp(s.what, "stick") == 0 || strcmp(s.what, "rstick") == 0) {
+        } else if (strcmp(s.what, "pad") == 0 || strcmp(s.what, "stick") == 0 || strcmp(s.what, "rstick") == 0 ||
+                   strcmp(s.what, "mouse") == 0) {
             sscanf(line, "%*u %*s %d %d", &s.a, &s.b);
         } else {
             continue;

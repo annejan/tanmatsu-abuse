@@ -19,8 +19,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "ab_pad.h"
 #include "tpk_audio.h"
-#include "tpk_crashlog.h"
 #include "usb_mouse.h"
 
 typedef struct {
@@ -127,31 +127,38 @@ static void push(abp_event_type_t type, uint32_t code, int dx, int dy) {
     }
 }
 
-static void poll_mouse(void) {
+// One step of the mouse, with at most eight events. False: there was none.
+static bool poll_mouse(void) {
     static const uint8_t number[3] = {1, 3, 2};  // left, right, middle
-    static uint8_t       was;
-    int                  dx, dy, wheel;
-    uint8_t              now, changed;
-    if (!usb_mouse_poll(&dx, &dy, &wheel, &now, &changed)) {
-        return;
+    static uint8_t       was;                    // as the game knows them
+    usb_mouse_step_t     step;
+    if (!usb_mouse_poll(&step)) {
+        return false;
     }
-    if (dx != 0 || dy != 0) {
-        push(ABP_MOVE, 0, dx, dy);
+    if (step.dx != 0 || step.dy != 0) {
+        push(ABP_MOVE, 0, step.dx, step.dy);
     }
-    if (wheel != 0) {
-        push(ABP_WHEEL, 0, 0, wheel);
+    // A click that is too old for the page on the screen is none, but what the
+    // game thinks is down must still come up.
+    const bool old = ab_input_old(step.ms);
+    if (step.wheel != 0 && !old) {
+        push(ABP_WHEEL, 0, 0, step.wheel);
     }
     for (int b = 0; b < 3; b++) {
-        const bool before = (was >> b) & 1, is = (now >> b) & 1;
-        if (before != is) {
-            push(is ? ABP_BUTTON_DOWN : ABP_BUTTON_UP, number[b], 0, 0);
-        } else if ((changed >> b) & 1) {
-            // Down and up again (or up and down) since the last report.
-            push(is ? ABP_BUTTON_UP : ABP_BUTTON_DOWN, number[b], 0, 0);
-            push(is ? ABP_BUTTON_DOWN : ABP_BUTTON_UP, number[b], 0, 0);
+        const uint8_t bit = (uint8_t)(1 << b);
+        if (step.pressed & bit && !old) {
+            if (was & bit) {
+                push(ABP_BUTTON_UP, number[b], 0, 0);
+            }
+            push(ABP_BUTTON_DOWN, number[b], 0, 0);
+            was |= bit;
+        }
+        if (was & bit && !(step.buttons & bit)) {
+            push(ABP_BUTTON_UP, number[b], 0, 0);
+            was &= (uint8_t)~bit;
         }
     }
-    was = now & 7;
+    return true;
 }
 
 static void handle_scancode(uint32_t code) {
@@ -166,61 +173,82 @@ static void handle_scancode(uint32_t code) {
 }
 
 // The gamepad. A task samples it every 10 ms: the game looks once in a frame
-// (67 ms), and a quick tap must not be lost.
+// (67 ms), and in a menu not while it draws or loads. No tap may be lost.
 
 // A trigger counts as pulled past 100 of 255.
 #define TRIGGER 100
 
-static atomic_uint pad_now;   // the buttons down at the last sample
-static atomic_uint pad_seen;  // and every button down since the game looked
-static atomic_int  pad_axis[4];  // lx, ly, rx, ry
+// How far the left stick must go to count as a tap in a menu, of 32767
+// (DEAD_ZONE in ab_event.cpp).
+#define STICK 9000
 
-static void sample_pad(void) {
-    badge_hid_state_t st;
-    badge_hid_get_state(&st);
-    // Not st.device_connected: that goes when any USB device goes, also the
+static atomic_int    pad_axis[4];  // lx, ly, rx, ry at the last sample
+static ab_pad_list_t pad_list;
+
+static int side(int v) {
+    return v <= -STICK ? -1 : v >= STICK ? 1 : 0;
+}
+
+static void sample_pad(const badge_hid_state_t* st) {
+    static uint32_t sent;
+    static int      sent_x, sent_y;
+    uint32_t        b       = 0;
+    int             axis[4] = {0};
+    // Not st->device_connected: that goes when any USB device goes, also the
     // mouse next to a pad that stays. gamepad_seen is the pad's own.
-    if (!st.gamepad_seen) {
-        atomic_store(&pad_now, 0);
-        for (int i = 0; i < 4; i++) {
-            atomic_store(&pad_axis[i], 0);
+    if (st->gamepad_seen) {
+        const gamepad_report_t* g = &st->gamepad;
+        if (!g->valid) {
+            return;
         }
-        return;
+        b |= g->buttons.a ? ABP_PAD_A : 0;
+        b |= g->buttons.b ? ABP_PAD_B : 0;
+        b |= g->buttons.x ? ABP_PAD_X : 0;
+        b |= g->buttons.y ? ABP_PAD_Y : 0;
+        b |= g->buttons.start ? ABP_PAD_START : 0;
+        b |= g->buttons.select ? ABP_PAD_BACK : 0;
+        b |= g->buttons.l1 ? ABP_PAD_LB : 0;
+        b |= g->buttons.r1 ? ABP_PAD_RB : 0;
+        b |= (g->buttons.l2 || g->lt > TRIGGER) ? ABP_PAD_LT : 0;
+        b |= (g->buttons.r2 || g->rt > TRIGGER) ? ABP_PAD_RT : 0;
+        b |= g->dpad_up ? ABP_PAD_UP : 0;
+        b |= g->dpad_down ? ABP_PAD_DOWN : 0;
+        b |= g->dpad_left ? ABP_PAD_LEFT : 0;
+        b |= g->dpad_right ? ABP_PAD_RIGHT : 0;
+        const int from[4] = {g->lx, g->ly, g->rx, g->ry};
+        for (int i = 0; i < 4; i++) {
+            const int v = (from[i] - 128) * 258;
+            axis[i]     = v < -32767 ? -32767 : v;
+        }
     }
-    const gamepad_report_t* g = &st.gamepad;
-    if (!g->valid) {
-        return;
-    }
-    uint32_t b = 0;
-    b |= g->buttons.a ? ABP_PAD_A : 0;
-    b |= g->buttons.b ? ABP_PAD_B : 0;
-    b |= g->buttons.x ? ABP_PAD_X : 0;
-    b |= g->buttons.y ? ABP_PAD_Y : 0;
-    b |= g->buttons.start ? ABP_PAD_START : 0;
-    b |= g->buttons.select ? ABP_PAD_BACK : 0;
-    b |= g->buttons.l1 ? ABP_PAD_LB : 0;
-    b |= g->buttons.r1 ? ABP_PAD_RB : 0;
-    b |= (g->buttons.l2 || g->lt > TRIGGER) ? ABP_PAD_LT : 0;
-    b |= (g->buttons.r2 || g->rt > TRIGGER) ? ABP_PAD_RT : 0;
-    b |= g->dpad_up ? ABP_PAD_UP : 0;
-    b |= g->dpad_down ? ABP_PAD_DOWN : 0;
-    b |= g->dpad_left ? ABP_PAD_LEFT : 0;
-    b |= g->dpad_right ? ABP_PAD_RIGHT : 0;
-    atomic_store(&pad_now, b);
-    atomic_fetch_or(&pad_seen, b);
-    const int axis[4] = {g->lx, g->ly, g->rx, g->ry};
     for (int i = 0; i < 4; i++) {
-        const int v = (axis[i] - 128) * 258;
-        atomic_store(&pad_axis[i], v < -32767 ? -32767 : v);
+        atomic_store(&pad_axis[i], axis[i]);
+    }
+    // With a full list the next sample tries again: a button never stays down.
+    const int x = side(axis[0]), y = side(axis[1]);
+    if ((b != sent || x != sent_x || y != sent_y) && 
+        ab_pad_put(&pad_list, abp_ticks_ms(), b, (int16_t)axis[0], (int16_t)axis[1])) {
+        sent   = b;
+        sent_x = x;
+        sent_y = y;
     }
 }
 
 void ab_input_pad(abp_pad_t* out) {
-    out->buttons = atomic_exchange(&pad_seen, 0) | atomic_load(&pad_now);
-    out->lx      = (int16_t)atomic_load(&pad_axis[0]);
-    out->ly      = (int16_t)atomic_load(&pad_axis[1]);
-    out->rx      = (int16_t)atomic_load(&pad_axis[2]);
-    out->ry      = (int16_t)atomic_load(&pad_axis[3]);
+    out->lx = (int16_t)atomic_load(&pad_axis[0]);
+    out->ly = (int16_t)atomic_load(&pad_axis[1]);
+    out->rx = (int16_t)atomic_load(&pad_axis[2]);
+    out->ry = (int16_t)atomic_load(&pad_axis[3]);
+    ab_pad_take(&pad_list, out);
+}
+
+// The kit gives each change of a gamepad and each click of a mouse only to one
+// caller of badge_hid_look(): this one looks for both.
+static void sample_usb(void) {
+    badge_hid_state_t st;
+    badge_hid_look(&st);
+    sample_pad(&st);
+    usb_mouse_sample(&st);
 }
 
 // The BSP's input queue has 32 places, and what does not fit is lost. A
@@ -238,6 +266,9 @@ static void drain_task(void* arg) {
             if (event.type == INPUT_EVENT_TYPE_ACTION) {
                 if (event.args_action.type == BSP_INPUT_ACTION_TYPE_POWER_BUTTON && event.args_action.state) {
                     ab_tanmatsu_leave();
+                } else if (event.args_action.type == BSP_INPUT_ACTION_TYPE_AUDIO_JACK && ab_volume() < 0) {
+                    // The launcher has a volume for headphones and one for the speaker.
+                    tpk_audio_set_volume(tpk_audio_launcher_volume());
                 }
             } else if (event.type == INPUT_EVENT_TYPE_SCANCODE) {
                 xQueueSend(game_queue, &event, 0);
@@ -246,11 +277,11 @@ static void drain_task(void* arg) {
                                  : event.args_navigation.key == BSP_INPUT_NAVIGATION_KEY_VOLUME_DOWN ? -5
                                                                                                      : 0;
                 if (step != 0) {
-                    tpk_audio_set_volume(tpk_audio_get_volume() + step);
+                    abp_volume_step(step);
                 }
             }
         }
-        sample_pad();
+        sample_usb();
     }
 }
 
@@ -278,7 +309,8 @@ bool ab_input_poll(abp_event_t* ev) {
         while (game_queue != NULL && queue_count < QUEUE_SIZE - 16 && xQueueReceive(game_queue, &event, 0) == pdTRUE) {
             handle_scancode(event.args_scancode.scancode);
         }
-        poll_mouse();
+        while (queue_count < QUEUE_SIZE - 16 && poll_mouse()) {
+        }
     }
     if (queue_count == 0) {
         return false;

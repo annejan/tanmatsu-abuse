@@ -105,6 +105,7 @@ set(AB_ENGINE_PORT_SRCS
 )
 set(AB_PORT_SRCS
     ${AB_BASE}/port/ab_files.cpp
+    ${AB_BASE}/port/ab_pad.c
     ${AB_BASE}/port/ab_script.c
 )
 

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.1
+
+- The game starts at the volume that you set in the launcher, for the speaker
+  or for headphones. Version 0.1.0 always started at the loudest. When you
+  change the volume with the volume keys in the game, the game keeps yours for
+  the next time; 0.1.0 forgot it. With the launcher at 70 the game is about
+  27 dB softer than 0.1.0 was: turn it up if you hear too little.
+- Quick presses are no longer lost in the menus: two fast taps of a gamepad's
+  button counted as one, and an arrow key with Enter right behind it pressed
+  the button before the one you wanted.
+- A gamepad's button that you pressed in the fade before the title's text no
+  longer ends that text.
+- When the game stands still for 30 seconds, the badge goes back to the
+  launcher. The released 0.1.0 stayed as it was.
+- After a crash or a standstill there is a report in `abuse/crash.txt` on the
+  SD card.
+- tanmatsu-port-kit 0.4.0.
+
+Tested on a PC. Not run on the badge yet, and not played by hand.
+
 ## 0.1.0
 
 The first release.

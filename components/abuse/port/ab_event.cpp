@@ -69,6 +69,7 @@ float    rest_x, rest_y;
 uint32_t last_ms, aim_ms;
 uint32_t pad_was;
 bool     was_playing;
+bool     arrow_out;  // the engine has not handled the last arrow key of a menu yet
 
 bool in_level() {
     return the_game != NULL && playing_state(the_game->state) && current_level != NULL && player_list != NULL &&
@@ -356,6 +357,12 @@ int EventHandler::IsPending() {
     if (m_events.first() != NULL) {
         return m_pending = 1;
     }
+    if (arrow_out) {
+        // The menus skip a move that has another event behind it, and Enter
+        // right after an arrow would press the button before. So once: nothing.
+        arrow_out = false;
+        return m_pending = 0;
+    }
 
     const auto push = [this](int type, int key) {
         Event* ev        = new Event();
@@ -369,11 +376,18 @@ int EventHandler::IsPending() {
     if (the_game != NULL) {
         ab_files_keep();  // the start is over: the engine asks for keys
     }
+    ab_volume_save(false);
     const bool level = in_level();
+    // A page without a button, such as the title or the end, goes on at any
+    // key: a press from before it was there is not for it.
+    Jwindow*   on_top;
+    const bool film = !level && menu_fields(&on_top) == NULL;
+    abp_input_page(!level, film ? 250 : 1000);
     const auto press = [&](int code) {
         if (!level && code >= JK_UP && code <= JK_RIGHT && next_field(code, m_pos, &m_pos)) {
-            // Only that: the menus skip a move that has a key after it.
+            // Only that, and no key.
             push(EV_MOUSE_MOVE, 0);
+            arrow_out = true;
         } else {
             push(EV_KEY, code);
         }
@@ -527,7 +541,7 @@ int EventHandler::IsPending() {
     // The gamepad, and the aim: at most once in 10 ms.
     const uint32_t now = abp_ticks_ms();
     uint32_t       ms  = now - last_ms;
-    if (ms >= 10) {
+    if (ms >= 10 && !arrow_out) {
         last_ms = now;
         ms      = ms > 100 ? 100 : ms;
         abp_pad_t pad;

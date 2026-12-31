@@ -57,10 +57,16 @@ enum {
     ABP_PAD_RIGHT = 1 << 13,
 };
 typedef struct {
-    uint32_t buttons;         // down now, or down for a moment since the last call
+    uint32_t buttons;         // down: see abp_input_page()
     int16_t  lx, ly, rx, ry;  // sticks, -32767 to 32767, down is positive
 } abp_pad_t;
 void abp_pad(abp_pad_t* out);  // all zero without a pad
+
+// What the page on the screen wants of the presses that came while the game
+// did not look (ab_pad.c). `each`: one after the other, one at a call of
+// abp_pad(), for a menu. Else all of them at once, for play. Presses that are
+// older than keep_ms are forgotten, and when `each` changes, all of them.
+void abp_input_page(bool each, uint32_t keep_ms);
 
 // A picture of ABP_MAX_W x ABP_MAX_H RGB565 pixels that nothing reads now.
 uint16_t* abp_picture(void);
@@ -80,6 +86,16 @@ bool abp_audio_start(abp_audio_fill_t fill);
 void abp_audio_stop(void);
 void abp_audio_lock(void);
 void abp_audio_unlock(void);
+
+// ab_setup.cpp: the volume that the player set in the game, 0 to 100, for the
+// speaker and for headphones. -1: none, and the launcher's counts.
+int  ab_volume(void);
+// From any task. The file is written later: by a call of ab_volume_save(),
+// which waits for a second without a change, or with `now` does not.
+void ab_volume_set(int percent);
+void ab_volume_save(bool now);
+// A volume key, or a script's.
+void abp_volume_step(int percent);
 
 // A line of the engine's, for the log. `error`: it went to stderr.
 void abp_log(bool error, const char* line);
@@ -106,6 +122,9 @@ void ab_files_stats(unsigned* card, unsigned* memory);
 // The end of the program. status 0 is a normal end. `why` is the last line
 // the engine wrote.
 void abp_exit(int status, const char* why) __attribute__((noreturn));
+
+// For a script's test: the game stops here and shows no sign of progress.
+void abp_hang(void) __attribute__((noreturn));
 
 // For the heartbeat line. A call takes the numbers and sets them to zero.
 typedef struct {
