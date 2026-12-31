@@ -279,8 +279,18 @@ gamepad's A, still down from the menu, is a jump.
 
 `tools/badge/5-...` to `9-...` and `2-...`, with the release build, on a card with a
 `settings.txt` of 0.1.0. Runs 2 and 9 start a new game from any menu now: with the
-saved game that run 5 leaves, they played that one and not their level. Not run yet. Not tested at all: a real gamepad and
+saved game that run 5 leaves, they played that one and not their level. Not tested at all: a real gamepad and
 mouse with 0.1.1, headphones, the launcher at 0.
+
+On the badge, 2026-12-31, release build of 12dd49f, all six as expected, no `crash.txt` but after run 8:
+
+- 5: "volume 70, the launcher's"; two quick taps moved the difficulty from medium to extreme; F2 and F3; seven right pictures.
+- 6 and 7: the volume key gives 65, `settings.txt` has it, and the next start takes it.
+- 8: back in the launcher by itself, `crash.txt` with "The previous run stalled for 30 s".
+- 9: 45 s of pause and 45 s of menu and demos, no restart.
+- 2: level 18 at 400x240, 15 to 22 pictures a second, busy at most 20 to 25 ms in the windows without a picture written.
+
+Least internal RAM free in a level: 64,651 bytes.
 
 ## Builds
 
@@ -288,7 +298,7 @@ mouse with 0.1.1, headphones, the launcher at 0.
 |---|---|---|
 | 2026-12-26 | first builds, debug and release, c8898c5; the ones of the first slot | 1,083,648 and 916,496 bytes |
 | 2026-12-26 | 0.1.0, 1adf13d, debug and release, second slot | 1,085,792 and 918,640 bytes |
-| 2026-12-31 | 0.1.1, debug and release, not on the badge yet | about 1,091 and 926 KB, 17 and 15 pages |
+| 2026-12-31 | 0.1.1, debug and release; the release ran on the badge | about 1,091 and 926 KB, 17 and 15 pages |
 
 0.1.1 against 0.1.0, release: 7 KB more in the file; 3 KB more of internal RAM in
 use from the start. After the DMA pool of 64 KB about 181 KB are left at the start.

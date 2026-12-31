@@ -19,7 +19,7 @@
   SD card.
 - tanmatsu-port-kit 0.4.0.
 
-Tested on a PC. Not run on the badge yet, and not played by hand.
+Tested on a PC, and by script on the badge. Not played by hand.
 
 ## 0.1.0
 

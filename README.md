@@ -7,7 +7,8 @@ Crack dot Com (1996), on the [Tanmatsu](https://tanmatsu.cloud) badge
 **Status:** version 0.1.1. The game runs on the badge at its own 15 frames a
 second, with sound. Version 0.1.0 was played by hand there with a USB game
 controller. 0.1.1 changes the volume at the start and quick presses in the
-menus; it was tested on a PC, not run on the badge yet, and not played by hand.
+menus; its release build passed six runs by script on the badge, and it was not
+played by hand.
 `NOTES.md` has what was tested and measured.
 
 You need the files of the game. The app and this repository contain none.
