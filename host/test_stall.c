@@ -4,7 +4,8 @@
 // What the badge's input code gives the game after a time in which the game
 // did not look, as at the start or while a level loads. A press that is over is
 // forgotten after a second; a key or a button that is still down counts.
-//   abhost_stall        about 14 seconds
+// And what the triggers of a Stadia controller press: each its own button only.
+//   abhost_stall        about 16 seconds
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -63,11 +64,24 @@ static void look(uint32_t ms, const char* name, const char* wanted) {
     failed |= !ok;
 }
 
+// What the gamepad has down at `ms`.
+static void pad(uint32_t ms, const char* name, uint32_t wanted) {
+    abp_pad_t got = {0};
+    while (abp_ticks_ms() < ms) {
+        ab_input_pad(&got);
+        usleep(10000);
+    }
+    const bool ok = got.buttons == wanted;
+    printf("%s  %s: %#x%s\n", ok ? "ok    " : "FAILED", name, (unsigned)got.buttons, ok ? "" : ", not its button");
+    failed |= !ok;
+}
+
 int main(void) {
     char  name[] = "/tmp/abhost_stall_XXXXXX";
     FILE* f      = fdopen(mkstemp(name), "w");
     fputs("4000 plug mouse\n5000 mouse 0 1\n6000 mouse 1 0\n8200 mouse 0 0\n"
-          "8300 mouse 1 0\n8350 mouse 0 0\n10700 mouse 1 0\n10750 mouse 0 0\n", f);
+          "8300 mouse 1 0\n8350 mouse 0 0\n10700 mouse 1 0\n10750 mouse 0 0\n"
+          "14400 plug stadia\n15000 pad 256\n15400 pad 0\n15600 pad 512\n", f);
     fclose(f);
     start = abp_ticks_ms();
     usb_sim_start(name, abp_ticks_ms);
@@ -85,6 +99,9 @@ int main(void) {
     key(BSP_INPUT_SCANCODE_ENTER);
     key(BSP_INPUT_SCANCODE_ENTER | BSP_INPUT_SCANCODE_RELEASE_MODIFIER);
     look(14200, "a key just now", "key 40.");
+    pad(15300, "Stadia, the left trigger", ABP_PAD_LT);
+    pad(15550, "Stadia, no trigger", 0);
+    pad(15900, "Stadia, the right trigger", ABP_PAD_RT);
     puts(failed ? "FAILED" : "all ok");
     return failed;
 }

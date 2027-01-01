@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2
+
+- With a Stadia controller each trigger also did what the other one does:
+  firing also used the special power, and the special power also fired. Now each
+  trigger does its own. Other controllers did not have this fault.
+- tanmatsu-port-kit 0.4.3.
+
+Tested on a PC with the reports of a real Stadia controller. Not played by hand.
+
 ## 0.1.1
 
 - The game starts at the volume that you set in the launcher, for the speaker

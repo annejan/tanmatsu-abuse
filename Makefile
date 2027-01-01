@@ -14,7 +14,7 @@ DEVICE ?= tanmatsu
 # Application metadata
 APP_SLUG ?= com.annejan.abuse
 APP_TITLE ?= Abuse
-APP_REVISION ?= 2
+APP_REVISION ?= 3
 APP_DIR ?= /int/apps/$(APP_SLUG)
 
 # Build parameters

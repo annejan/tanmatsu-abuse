@@ -317,8 +317,9 @@ static void make_report(interface_t* h) {
         case STADIA:
             r[0] = 3;
             r[1] = hat(8);
-            // from bit 4 of the second byte: usages 18 17 20 19, 13 12 11 15, 14 8 7 5, 4 2 1
-            r[2] = (uint8_t)((down(ABP_PAD_RT) ? 0x04 : 0) | (down(ABP_PAD_LT) ? 0x08 : 0) |
+            // from bit 4 of the second byte: usages 18 17 20 19, 13 12 11 15, 14 8 7 5, 4 2 1.
+            // A trigger is an axis and a button: the left one 20, the right one 19 (reports of a real pad).
+            r[2] = (uint8_t)((down(ABP_PAD_LT) ? 0x04 : 0) | (down(ABP_PAD_RT) ? 0x08 : 0) |
                              (down(ABP_PAD_START) ? 0x20 : 0) | (down(ABP_PAD_BACK) ? 0x40 : 0));
             r[3] = (uint8_t)((down(ABP_PAD_RB) ? 0x02 : 0) | (down(ABP_PAD_LB) ? 0x04 : 0) |
                              (down(ABP_PAD_Y) ? 0x08 : 0) | (down(ABP_PAD_X) ? 0x10 : 0) |

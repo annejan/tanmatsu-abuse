@@ -292,6 +292,14 @@ On the badge, 2026-12-31, release build of 12dd49f, all six as expected, no `cra
 
 Least internal RAM free in a level: 64,651 bytes.
 
+## 0.1.2: the triggers of a Stadia controller
+
+The pad sends a trigger as an axis and as a button, the left one 20 and the right
+one 19. The port kit before 0.4.3 had the two names swapped, and `ab_input.c` takes
+"button or axis": each trigger was both. `host/usb_sim.c` had them swapped too, so
+`host/test_pad.sh` could not find it. It sends the bytes of a real pad now, and
+`abhost_stall` has the three cases.
+
 ## Builds
 
 | Date | What | Size |
